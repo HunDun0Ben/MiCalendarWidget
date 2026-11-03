@@ -18,6 +18,3 @@ local.properties
 # 系统
 .DS_Store
 Thumbs.db
-
-# 临时/重复的 APK（outputs/ 下的交付包需要保留，见 README）
-work/
