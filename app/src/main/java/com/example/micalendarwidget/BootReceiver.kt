@@ -1,0 +1,17 @@
+package com.example.micalendarwidget
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+
+/**
+ * 内容变化触发的 JobScheduler 任务不能是 persisted 的，
+ * 开机 / 覆盖安装后需要重新注册一次。
+ */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        Log.i("CalendarWidget", "boot receiver action=${intent.action}")
+        WidgetJob.schedule(context.applicationContext)
+    }
+}

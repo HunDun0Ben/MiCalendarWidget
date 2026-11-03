@@ -1,0 +1,23 @@
+# Gradle / 构建产物
+.gradle/
+build/
+app/build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 本机路径配置
+local.properties
+
+# IDE
+.idea/
+*.iml
+*.hprof
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 临时/重复的 APK（outputs/ 下的交付包需要保留，见 README）
+work/

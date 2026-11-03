@@ -1,0 +1,532 @@
+# 问题记录
+
+本次开发中实际踩到的坑，按「现象 → 日志 → 根因 → 解法 → 预防」记录。
+
+目录：
+
+1. 卸载重装后「载入窗口小部件时出现问题」
+2. `PROVIDER_CHANGED` 过滤器缺少 `<data>`，广播匹配不上
+3. MIUI Greezer 丢弃发给缓存进程的日历广播
+4. Doze 白名单对 Greezer 无效
+5. 内容触发 Job 不能 `setPersisted(true)`
+6. 内容触发 Job 执行一次后被系统移除
+7. 集合小部件没有「只更新某一行」的 API
+8. `RemoteViewsFactory` 没有 `getItemViewType()`
+9. 包可见性缺失，「打开日历」变成打开自己的 App
+10. `adb shell am broadcast` 不能用来验证 manifest 过滤器
+11. `APPWIDGET_UPDATE` 是受保护广播，shell 发不出去
+12. 屏幕熄灭时 JobScheduler 被推迟
+13. 全量刷新太慢：双份重建 + 30 天查询
+
+---
+
+## 1. 卸载重装后「载入窗口小部件时出现问题」
+
+### 现象
+
+- 桌面上的小部件显示「载入窗口小部件时出现问题」
+- 应用本身能启动，日志也正常
+
+### 日志特征
+
+```
+W/ResourcesManager(30956): failed to preload asset path
+  '/data/app/~~P_YEo2C0-cHPqB-92kh7Uw==/com.example.micalendarwidget-jS6-.../base.apk'
+W/AppWidgetHostView: Error inflating RemoteViews
+android.content.res.Resources$NotFoundException:
+  Resource ID #0x7f0b0029 type #0x10 is not valid
+```
+
+`0x7f0b0029` 就是 `layout/widget_calendar`。
+
+### 根因
+
+卸载重装后 APK 安装路径变了（`~~P_YEo2C0...` → `~~mVKL20o...`），但 MIUI 桌面的
+`LauncherAppWidgetHostView` 缓存了旧 APK 的 `Context` / `Resources`，仍按旧路径加载布局。
+旧文件已被删除 → 资源加载失败。
+
+这是桌面的缓存缺陷，不是应用代码问题。
+
+### 解法
+
+1. 首选：重启桌面
+
+   ```bash
+   adb shell am force-stop com.miui.home
+   adb shell input keyevent KEYCODE_HOME
+   ```
+
+2. 或者：长按小部件 → 删除 → 重新添加
+3. 或者：重启手机
+4. **不需要重装 APK**
+
+### 预防
+
+- 一律用 `adb install -r` 覆盖安装
+- 如果真的要先卸载，**先删掉桌面上的小部件**，装完再加回来
+- 判断依据：`dumpsys package` 里 `firstInstallTime` 被重置 = 发生了全新安装
+
+---
+
+## 2. `PROVIDER_CHANGED` 过滤器缺少 `<data>`，广播匹配不上
+
+### 现象
+
+系统日历组件修改日程后立刻更新，我们的小部件不更新（只能等 30 分钟周期或手动刷新）。
+
+### 日志特征
+
+`dumpsys activity broadcasts` 里这条广播的接收者有 10 个，全是系统组件/Google 服务，
+**没有我们**。
+
+### 根因
+
+日历 Provider 发出的广播带 data：
+
+```
+act=android.intent.action.PROVIDER_CHANGED dat=content://com.android.calendar
+```
+
+而清单里只写了 `<action>`，没有 `<data>`。IntentFilter 的规则是：
+**广播带 data 时，过滤器必须声明匹配的 data，否则不匹配。**
+
+### 解法
+
+必须把 `PROVIDER_CHANGED` **单独**放在一个带 `<data>` 的 filter 里：
+
+```xml
+<intent-filter>
+    <action android:name="android.intent.action.PROVIDER_CHANGED"/>
+    <data android:scheme="content" android:host="com.android.calendar"/>
+</intent-filter>
+```
+
+不能和 `TIME_SET` / `DATE_CHANGED` 写在同一个 filter —— `<data>` 作用于整个 filter，
+会让这些不带 data 的广播全部匹配失败。
+
+### 预防
+
+- 看到「系统组件能收到、我们收不到」，先查 `dumpsys package <pkg>` 里的 filter 定义
+- 用 `dumpsys package com.example.micalendarwidget | grep -A14 "CalendarWidgetProvider filter"` 核对
+
+---
+
+## 3. MIUI Greezer 丢弃发给缓存进程的日历广播
+
+### 现象
+
+- 进程刚跑过（活跃）时，修改日程能秒更新
+- 静置一段时间后（进程变成 cached / idle），修改日程完全没反应
+- 回到桌面也不一定补上
+
+### 日志特征
+
+```
+W/BroadcastQueue(3474): Greezer Denial: sending Intent {
+  act=android.intent.action.PROVIDER_CHANGED dat=content://com.android.calendar/... 
+  cmp=com.example.micalendarwidget/.CalendarWidgetProvider }
+  ... due to receiver ProcessRecord{...} (uid 10392) need cached broadcast
+```
+
+### 根因
+
+MIUI 的 Greezer（应用冻结/广播拦截）对处于 cached 状态的第三方应用**直接丢弃** manifest 广播。
+系统日历组件是系统应用，不受此限制。
+
+### 解法
+
+增加 **JobScheduler 内容变化触发** 作为第二通道：
+
+```kotlin
+JobInfo.Builder(JOB_ID, ComponentName(context, CalendarJobService::class.java))
+    .addTriggerContentUri(
+        JobInfo.TriggerContentUri(
+            CalendarContract.CONTENT_URI,
+            JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS
+        )
+    )
+    .setTriggerContentUpdateDelay(0L)
+    .setTriggerContentMaxDelay(1_000L)
+    .build()
+```
+
+JobScheduler 由 `system_server` 调度，不经过 Greezer。
+
+### 预防
+
+- 在 MIUI 上，任何「后台依赖广播」的功能都要准备第二条唤醒通道
+- 验证时不能只看进程活跃的场景，必须静置 60 秒后再测
+
+---
+
+## 4. Doze 白名单对 Greezer 无效
+
+### 现象
+
+以为加入电池优化白名单就能收到广播，结果仍然被丢弃。
+
+### 实验
+
+```bash
+adb shell cmd deviceidle whitelist +com.example.micalendarwidget
+```
+
+`dumpsys deviceidle whitelist` 里能看到了，但日志仍然：
+
+```
+Greezer Denial: ... need cached broadcast
+```
+
+### 根因
+
+Doze 白名单和 MIUI Greezer 是两套机制。前者控制 Doze 期间的网络/任务，
+后者控制广播投递和应用冻结。
+
+### 解法
+
+不要依赖 Doze 白名单。用 JobScheduler（见第 3 条），或让用户在
+「设置 → 应用 → 日程小部件 → 省电策略」里改成「无限制」（属于用户操作，不可靠）。
+
+### 预防
+
+- 测试结论要写清「加了什么、还是不行」，避免下次重复尝试
+- 用完临时白名单后记得移除：
+
+  ```bash
+  adb shell cmd deviceidle whitelist -com.example.micalendarwidget
+  ```
+
+---
+
+## 5. 内容触发 Job 不能 `setPersisted(true)`
+
+### 现象
+
+`WidgetJob.schedule()` 抛异常，任务注册失败，日志里只有一行 `build job info failed`。
+
+### 日志特征
+
+```
+W/CalendarWidget: java.lang.IllegalArgumentException:
+  Can't call addTriggerContentUri() on a persisted job
+    at android.app.job.JobInfo.enforceValidity(JobInfo.java:2401)
+    at android.app.job.JobInfo$Builder.build(JobInfo.java:2303)
+    at com.example.micalendarwidget.WidgetJob.schedule(WidgetJob.kt:35)
+```
+
+### 根因
+
+AOSP 明确规定：`addTriggerContentUri()` 与 `setPersisted(true)` 互斥。
+
+### 解法
+
+去掉 `setPersisted(true)`，改用 `BootReceiver` 在开机 / 覆盖安装后重新注册：
+
+```xml
+<receiver android:name=".BootReceiver" android:exported="true">
+    <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED"/>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+    </intent-filter>
+</receiver>
+```
+
+### 预防
+
+- 组合 JobInfo 参数时先看 `JobInfo.enforceValidity()` 的约束
+- 注册失败一定要打印完整异常，不要只打一句「失败」
+
+---
+
+## 6. 内容触发 Job 执行一次后被系统移除
+
+### 现象
+
+第一次修改日程能刷新，第二次就不行了；`dumpsys jobscheduler` 里查不到任务。
+
+### 根因
+
+内容触发的 Job 是**一次性**的：执行完 `jobFinished()` 后会被系统从队列移除。
+不会自动保持监听。
+
+### 解法
+
+每次执行完立即重新注册：
+
+```kotlin
+override fun onStartJob(params: JobParameters): Boolean {
+    WidgetRefresher.request(applicationContext, fullRoot = false) {
+        jobFinished(params, false)
+        WidgetJob.schedule(applicationContext)   // 关键：重新注册
+    }
+    return true
+}
+```
+
+`onStopJob` 里也补一次，防止任务被中途取消后永久丢失。
+
+### 预防
+
+- 任何「事件触发型」的 Job 都要考虑「执行后是否还在」
+- 验证时至少连续改两次日程，不能只测一次
+
+---
+
+## 7. 集合小部件没有「只更新某一行」的 API
+
+### 现象
+
+期望「只有变化的那一行重绘，其它行不动」，实际做不到。
+
+### 根因
+
+`RemoteViewsService` 暴露的接口只有 `notifyAppWidgetViewDataChanged()`，
+桌面收到后会重绑**所有可见子项**。没有按行更新的入口。
+
+### 解法
+
+把目标改成两档：
+
+| 目标 | 是否可行 |
+|---|---|
+| 内容没变 → 完全不刷新 | ✅ 增量指纹比对 |
+| 内容变了 → 只刷列表、不刷容器 | ✅ 数据变更不调用 `updateAppWidget` |
+| 只刷某一行 | ❌ 系统不支持 |
+
+另外用 `hasStableIds = true` + 内容哈希 `getItemId()`，避免重绑时滚动位置跳回顶部。
+
+### 预防
+
+设计小部件交互前先确认平台能力边界，别把「行级 diff」写进需求。
+
+---
+
+## 8. `RemoteViewsFactory` 没有 `getItemViewType()`
+
+### 现象
+
+编译失败：
+
+```
+e: CalendarWidgetService.kt:86:5 'getItemViewType' overrides nothing.
+```
+
+### 根因
+
+`RemoteViewsService.RemoteViewsFactory` 只定义了 `getViewTypeCount()`，
+**没有** `getItemViewType()`（那是 `BaseAdapter` 的接口）。
+
+### 解法
+
+删掉 `getItemViewType` 重写，`getViewTypeCount()` 返回 1 即可。
+
+### 预防
+
+不确定接口签名时，直接看 `RemoteViewsService.RemoteViewsFactory` 的源码或文档，
+不要按 `Adapter` 的经验套。
+
+---
+
+## 9. 包可见性缺失，「打开日历」变成打开自己的 App
+
+### 现象
+
+- 点 `＋` 打开的是本应用自己的页面
+- 点事件行也是打开本应用
+
+### 日志特征
+
+```
+START u0 {act=android.intent.action.VIEW dat=content://com.android.calendar/...
+          cmp=com.example.micalendarwidget/.MainActivity
+          from uid 10392 ... (realCallingUid=10139)}
+```
+
+`realCallingUid=10139` 是桌面，说明确实是小部件发起的，但目标组件错了。
+
+```bash
+adb shell dumpsys package com.example.micalendarwidget | grep -A8 "^Queries:"
+# Queries:
+#   queries via forceQueryable:
+#   queries via package name:
+#   queries via component:
+```
+
+全空。
+
+### 根因
+
+Android 11+ 的包可见性限制：没有声明 `<queries>` 时，
+`packageManager.getActivityInfo(ComponentName("com.android.calendar", ...))` 抛
+`NameNotFoundException`。
+
+`CalendarLauncher.calendarComponent()` 的候选全部失败 → 回退到 `MainActivity`。
+
+> 之前用 `adb shell am start` 验证「能打开日历」是假阳性：
+> shell 拥有全量包可见性，绕过了应用自身的限制。
+
+### 解法
+
+```xml
+<queries>
+    <package android:name="com.android.calendar" />
+    <package android:name="com.xiaomi.calendar" />
+    <package android:name="com.miui.calendar" />
+    <intent>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.APP_CALENDAR" />
+    </intent>
+</queries>
+```
+
+修好后日志：
+
+```
+I/CalendarWidget: calendar component=ComponentInfo{com.android.calendar/
+  com.android.calendar.homepage.AllInOneActivity} (explicit)
+```
+
+### 预防
+
+- 任何跨应用调用（查组件、查包、查 Activity）先确认可见性
+- 验证要用真机点击，不要只用 `adb shell am start`
+
+---
+
+## 10. `adb shell am broadcast` 不能用来验证 manifest 过滤器
+
+### 现象
+
+手动发一条 `PROVIDER_CHANGED`，应用没反应，误判为过滤器配置错误；
+或者反过来，手动发成功了，误判为线上也能收到。
+
+### 根因
+
+shell 发出的广播默认不带 `FLAG_RECEIVER_INCLUDE_BACKGROUND`，
+系统会跳过 manifest receiver：
+
+```
+reason: skipped by policy at enqueue:
+  Background execution not allowed
+```
+
+而日历 Provider 发出的真实广播带 `flg=0x21000010`（包含该 flag），可以送达。
+
+### 解法
+
+- 验证过滤器：看 `dumpsys activity broadcasts` 里**真实** Provider 广播的接收者列表
+- 只想触发一次刷新：用自定义广播
+
+  ```bash
+  adb shell am broadcast -a com.example.micalendarwidget.ACTION_REFRESH \
+    -n com.example.micalendarwidget/.CalendarWidgetProvider
+  ```
+
+### 预防
+
+测试方法要区分「真实事件」和「手动注入」，不要把后者当作前者的证据。
+
+---
+
+## 11. `APPWIDGET_UPDATE` 是受保护广播，shell 发不出去
+
+### 现象
+
+```bash
+adb shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE
+```
+
+被系统拒绝或无效，无法用来触发 `onUpdate`。
+
+### 根因
+
+`APPWIDGET_UPDATE` 由 `AppWidgetService` 发送，属于受保护广播，
+第三方（包括 shell）不能伪造。
+
+### 解法
+
+用应用自定义的 `ACTION_REFRESH` 走同一条刷新路径：
+
+```bash
+adb shell am broadcast -a com.example.micalendarwidget.ACTION_REFRESH \
+  -n com.example.micalendarwidget/.CalendarWidgetProvider
+```
+
+`CalendarWidgetProvider.onReceive` 对它的处理和 `APPWIDGET_UPDATE` 一致（`fullRoot=true`）。
+
+### 预防
+
+调试入口尽量自己定义 action，不要依赖系统受保护广播。
+
+---
+
+## 12. 屏幕熄灭时 JobScheduler 被推迟
+
+### 现象
+
+息屏状态下修改日程，小部件很久不更新；亮屏回到桌面后才是新数据。
+
+### 日志特征
+
+```
+JOB #.../3233 ... 
+  Satisfied constraints: ... CONTENT_TRIGGER ...
+  Unsatisfied constraints:
+```
+
+约束都满足了，但任务不执行。
+
+### 根因
+
+息屏 / Doze / MIUI 省电策略会推迟后台任务。这不是 bug，是系统行为。
+
+### 解法
+
+不强行绕过。依赖绑定阶段的兜底：
+
+`CalendarWidgetService.onDataSetChanged()` 会检查缓存新鲜度（3 秒），
+缓存过期就现场做一次增量校验，保证回到桌面时数据正确。
+
+### 预防
+
+- 所有「后台可能被推迟」的展示，都要有「前台可见时再校验一次」的兜底
+- 验收时把「息屏场景」单独列一条用例（TC-R7）
+
+---
+
+## 13. 全量刷新太慢：双份重建 + 30 天查询
+
+### 现象
+
+修改日程后小部件更新有明显延迟；日志显示每次刷新都重新下发容器并重绑列表。
+
+### 根因
+
+1. `updateAppWidget()` 和 `notifyAppWidgetViewDataChanged()` 各触发一轮完整重建；
+2. 每次都查 30 天 `Instances`（展开重复规则，是 Calendar Provider 最重的查询）；
+3. 一次编辑常连发 2–3 条 `PROVIDER_CHANGED`，整套流程跑 2–3 遍；
+4. 列表数据要等桌面绑定 `RemoteViewsService` 才查询。
+
+### 解法
+
+| 措施 | 效果 |
+|---|---|
+| 数据变更只 `notifyAppWidgetViewDataChanged`，不动容器 | 省掉一次 RemoteViews inflate |
+| 增量指纹比对，不变就不 notify | 窗口外修改 0 次重绘 |
+| 只查 `[today, windowEnd]` | 通常几天，而不是 30 天 |
+| 单线程队列 + 40ms 合并 | 一次编辑只跑一轮 |
+| 广播时预取数据进 `AgendaCache` | 桌面绑定时不再现场查询 |
+| `hasStableIds = true` | 重绑不跳滚动位置 |
+
+实测：
+
+```
+广播 → updateAppWidget     ~40 ms
+进程被冻结 → JobScheduler  1–5 s
+窗口外修改                  0 次桌面重绘
+```
+
+### 预防
+
+- 小部件刷新要区分「容器」和「数据」两条路径
+- 任何「全量重建」都要问一句：能不能只重算变化的那部分
