@@ -25,6 +25,11 @@ object AgendaCache {
         savedAt = SystemClock.elapsedRealtime()
     }
 
+    fun clear() {
+        snapshot = null
+        savedAt = 0L
+    }
+
     /** 缓存写入距今多久；缓存为空时返回 [Long.MAX_VALUE]。 */
     fun ageMs(): Long {
         val current = snapshot ?: return Long.MAX_VALUE

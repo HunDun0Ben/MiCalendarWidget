@@ -18,7 +18,7 @@ private class CalendarViewsFactory(private val context: Context) :
 
     private sealed interface Row {
         data class Header(val date: LocalDate) : Row
-        data class Event(val event: CalendarEvent) : Row
+        data class Event(val date: LocalDate, val event: CalendarEvent) : Row
         object EmptyToday : Row
     }
 
@@ -73,9 +73,14 @@ private class CalendarViewsFactory(private val context: Context) :
                 }
                 setTextViewText(R.id.event_title, event.title)
                 setInt(R.id.event_color, "setBackgroundColor", event.color)
+                val clickMillis = if (event.allDay) {
+                    row.date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                } else {
+                    event.start
+                }
                 setOnClickFillInIntent(
                     R.id.event_row,
-                    Intent().setData(CalendarLauncher.dayUri(event.start))
+                    Intent().setData(CalendarLauncher.dayUri(clickMillis))
                 )
             }
 
@@ -85,7 +90,7 @@ private class CalendarViewsFactory(private val context: Context) :
 
     override fun getLoadingView(): RemoteViews? = null
 
-    override fun getViewTypeCount(): Int = 1
+    override fun getViewTypeCount(): Int = 3
 
     override fun hasStableIds(): Boolean = true
 
@@ -107,11 +112,11 @@ private class CalendarViewsFactory(private val context: Context) :
         if (today.events.isEmpty()) {
             result += Row.EmptyToday
         } else {
-            today.events.forEach { result += Row.Event(it) }
+            today.events.forEach { result += Row.Event(today.date, it) }
         }
         for (group in days.drop(1)) {
             result += Row.Header(group.date)
-            group.events.forEach { result += Row.Event(it) }
+            group.events.forEach { result += Row.Event(group.date, it) }
         }
         return result
     }

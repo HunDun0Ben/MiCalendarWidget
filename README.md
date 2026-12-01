@@ -53,7 +53,7 @@
 | 今天 | 永远显示。没有日程时插入一行 `今天没有日程` |
 | 未来天 | 只显示「有日程」的天，空天直接跳过 |
 | 窗口边界 | 最后一个显示日的日期记为 `windowEnd`，用于增量比对 |
-| 全天事件 | 按**本地时区**归属日期 |
+| 全天事件 | 按 **UTC 零点**（Android `CalendarContract` 规范）归属日期，跨多天且覆盖今天时归到今天 |
 | 跨夜定时事件 | 开始时间早于今天的，归到今天 |
 | 已取消事件 | 过滤 |
 | 隐藏日历 | 只读取 `CALENDAR_VISIBLE = 1` 的日历；如果该查询失败或返回空集合，则不做过滤 |
@@ -197,8 +197,7 @@ cp app/build/outputs/apk/debug/app-debug.apk outputs/MiCalendarWidget-debug.apk
 | 权限 | 用途 |
 |---|---|
 | `android.permission.READ_CALENDAR` | 读取日程（必需） |
-| `android.permission.WRITE_CALENDAR` | 已声明，当前版本不写入，留给后续「添加日程」 |
-| `android.permission.RECEIVE_BOOT_COMPLETED` | 开机后重新注册 JobScheduler 任务 |
+| `android.permission.RECEIVE_BOOT_COMPLETED` | 开机后按需重新注册 JobScheduler 任务 |
 
 `AndroidManifest.xml` 里的 `<queries>` 是 Android 11+ 的包可见性声明。缺少它会导致 `getActivityInfo(com.android.calendar)` 抛异常，「打开日历」回退到本应用自己的 Activity。
 

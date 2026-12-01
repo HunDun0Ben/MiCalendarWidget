@@ -15,16 +15,21 @@ import android.app.job.JobService
  */
 class CalendarJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
+        if (!WidgetJob.hasWidgets(applicationContext)) {
+            WidgetJob.cancel(applicationContext)
+            jobFinished(params, false)
+            return false
+        }
         WidgetRefresher.request(applicationContext, fullRoot = false) {
             jobFinished(params, false)
-            WidgetJob.schedule(applicationContext)
+            WidgetJob.scheduleIfNeeded(applicationContext)
         }
         // 保持任务存活到刷新结束，避免进程刚被拉起又被冻结
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        WidgetJob.schedule(applicationContext)
+        WidgetJob.scheduleIfNeeded(applicationContext)
         return true
     }
 }

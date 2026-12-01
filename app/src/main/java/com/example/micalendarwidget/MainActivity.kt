@@ -16,11 +16,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        WidgetJob.schedule(this)
+        WidgetJob.scheduleIfNeeded(this)
         if (!CalendarRepository.hasPermission(this)) {
             requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), requestCode)
         }
-        show()
     }
 
     override fun onResume() {

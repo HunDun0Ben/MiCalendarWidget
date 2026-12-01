@@ -11,7 +11,11 @@ import android.util.Log
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Log.i("CalendarWidget", "boot receiver action=${intent.action}")
-        WidgetJob.schedule(context.applicationContext)
+        val action = intent.action
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) {
+            return
+        }
+        Log.i("CalendarWidget", "boot receiver action=$action")
+        WidgetJob.scheduleIfNeeded(context.applicationContext)
     }
 }

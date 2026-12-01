@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -168,8 +169,12 @@ object CalendarRepository {
         if (toInclusive < from) return emptyList()
 
         val zone = ZoneId.systemDefault()
-        val startMillis = from.atStartOfDay(zone).toInstant().toEpochMilli()
-        val endMillis = toInclusive.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val localStart = from.atStartOfDay(zone).toInstant().toEpochMilli()
+        val localEnd = toInclusive.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val utcStart = from.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val utcEnd = toInclusive.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val startMillis = minOf(localStart, utcStart)
+        val endMillis = maxOf(localEnd, utcEnd)
         if (endMillis <= startMillis) return emptyList()
 
         val visibleCalendars = visibleCalendarIds(context)
@@ -219,9 +224,15 @@ object CalendarRepository {
                 if (end <= begin) end = begin
 
                 val allDay = !cursor.isNull(iAllDay) && cursor.getInt(iAllDay) == 1
-                // 全天事件按本地时区归属日期；跨夜的定时事件归到今天
-                var date = Instant.ofEpochMilli(begin).atZone(zone).toLocalDate()
-                if (!allDay && date < from) date = from
+                // 全天事件在 CalendarContract 中以 UTC 00:00 存储；定时事件按本地时区归日并过滤边界外记录
+                var date = if (allDay) {
+                    val d = Instant.ofEpochMilli(begin).atZone(ZoneOffset.UTC).toLocalDate()
+                    if (d < from && end > utcStart) from else d
+                } else {
+                    if (end <= localStart || begin >= localEnd) continue
+                    val d = Instant.ofEpochMilli(begin).atZone(zone).toLocalDate()
+                    if (d < from) from else d
+                }
                 if (date < from || date > toInclusive) continue
 
                 val title = cursor.getString(iTitle).orEmpty().ifBlank { "无标题日程" }

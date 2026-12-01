@@ -1,5 +1,6 @@
 package com.example.micalendarwidget
 
+import android.appwidget.AppWidgetManager
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
@@ -16,6 +17,22 @@ import android.util.Log
 object WidgetJob {
     private const val TAG = "CalendarWidget"
     private const val JOB_ID = 0x0CA1
+
+    fun hasWidgets(context: Context): Boolean {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(context, CalendarWidgetProvider::class.java)
+        )
+        return ids.isNotEmpty()
+    }
+
+    fun scheduleIfNeeded(context: Context) {
+        if (hasWidgets(context)) {
+            schedule(context)
+        } else {
+            cancel(context)
+        }
+    }
 
     fun schedule(context: Context) {
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
@@ -43,5 +60,15 @@ object WidgetJob {
             return
         }
         Log.i(TAG, "job scheduled result=$result")
+    }
+
+    fun cancel(context: Context) {
+        val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+        try {
+            scheduler.cancel(JOB_ID)
+            Log.i(TAG, "job canceled")
+        } catch (t: Throwable) {
+            Log.w(TAG, "cancel job failed", t)
+        }
     }
 }

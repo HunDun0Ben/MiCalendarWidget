@@ -21,6 +21,12 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         WidgetJob.schedule(context)
     }
 
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WidgetJob.cancel(context)
+        AgendaCache.clear()
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_REFRESH,
