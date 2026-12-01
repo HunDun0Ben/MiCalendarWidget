@@ -1,5 +1,6 @@
 # Gradle / 构建产物
 .gradle/
+.gradle-home/
 build/
 app/build/
 .kotlin/
