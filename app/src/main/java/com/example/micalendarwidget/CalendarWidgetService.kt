@@ -5,6 +5,7 @@ import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import androidx.core.content.ContextCompat
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -67,15 +68,54 @@ private class CalendarViewsFactory(private val context: Context) :
 
             is Row.Event -> RemoteViews(context.packageName, R.layout.widget_event_row).apply {
                 val event = row.event
+                val now = System.currentTimeMillis()
+                val isToday = row.date == currentToday
+                val isOngoing = !event.allDay && isToday && event.end > event.start && now >= event.start && now < event.end
+                val isPast = !event.allDay && isToday && event.end <= now
+
+                val titleColor = ContextCompat.getColor(
+                    context,
+                    if (isPast) R.color.widget_past_text else R.color.widget_text
+                )
+                val startColor = ContextCompat.getColor(
+                    context,
+                    when {
+                        event.allDay || isOngoing -> R.color.widget_accent
+                        isPast -> R.color.widget_past_text
+                        else -> R.color.widget_time
+                    }
+                )
+                val endColor = ContextCompat.getColor(
+                    context,
+                    if (isPast) R.color.widget_past_text else R.color.widget_muted
+                )
+
+                setInt(
+                    R.id.event_row,
+                    "setBackgroundResource",
+                    if (isOngoing) R.drawable.widget_event_ongoing_bg else R.drawable.widget_event_row_bg
+                )
                 setTextViewText(R.id.event_time_start, CalendarRepository.startText(event))
+                setTextColor(R.id.event_time_start, startColor)
+                setInt(
+                    R.id.event_time_start,
+                    "setBackgroundResource",
+                    if (event.allDay) R.drawable.widget_allday_badge_bg else 0
+                )
+                val padH = if (event.allDay) dp(6) else 0
+                val padV = if (event.allDay) dp(2) else 0
+                setViewPadding(R.id.event_time_start, padH, padV, padH, padV)
+
                 val end = CalendarRepository.endText(event)
                 if (end.isBlank()) {
                     setViewVisibility(R.id.event_time_end, View.GONE)
                 } else {
                     setViewVisibility(R.id.event_time_end, View.VISIBLE)
                     setTextViewText(R.id.event_time_end, end)
+                    setTextColor(R.id.event_time_end, endColor)
                 }
                 setTextViewText(R.id.event_title, event.title)
+                setTextColor(R.id.event_title, titleColor)
                 setInt(R.id.event_color, "setColorFilter", event.color)
                 val clickMillis = if (event.allDay) {
                     row.date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -133,6 +173,9 @@ private class CalendarViewsFactory(private val context: Context) :
         }
         return hash or EVENT_BIT
     }
+
+    private fun dp(value: Int): Int =
+        (value * context.resources.displayMetrics.density).toInt()
 
     private companion object {
         /** 缓存有效期：覆盖“广播刷新 → 桌面绑定”这几十毫秒。 */

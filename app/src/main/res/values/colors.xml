@@ -8,4 +8,8 @@
     <color name="widget_accent">#FF2F6BFF</color>
     <color name="widget_add_bg">#1A2F6BFF</color>
     <color name="widget_add_pressed">#332F6BFF</color>
+    <color name="widget_past_text">#FF9CA3AF</color>
+    <color name="widget_ongoing_bg">#142F6BFF</color>
+    <color name="widget_allday_chip_bg">#142F6BFF</color>
+    <color name="widget_row_pressed">#0D000000</color>
 </resources>
