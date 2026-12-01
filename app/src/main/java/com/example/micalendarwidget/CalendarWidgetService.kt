@@ -72,7 +72,7 @@ private class CalendarViewsFactory(private val context: Context) :
                     setTextViewText(R.id.event_time_end, end)
                 }
                 setTextViewText(R.id.event_title, event.title)
-                setInt(R.id.event_color, "setBackgroundColor", event.color)
+                setInt(R.id.event_color, "setColorFilter", event.color)
                 val clickMillis = if (event.allDay) {
                     row.date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 } else {
