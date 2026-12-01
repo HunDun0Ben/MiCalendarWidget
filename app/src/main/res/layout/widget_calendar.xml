@@ -3,19 +3,18 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@drawable/widget_background"
-    android:paddingLeft="18dp"
-    android:paddingTop="14dp"
-    android:paddingRight="12dp"
-    android:paddingBottom="10dp">
+    android:background="@drawable/widget_background">
 
     <LinearLayout
         android:id="@+id/widget_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/widget_header_bg"
         android:gravity="center_vertical"
-        android:paddingRight="6dp"
-        android:paddingBottom="8dp">
+        android:paddingLeft="20dp"
+        android:paddingTop="14dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="12dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -30,29 +29,35 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:textColor="@color/widget_text"
-                android:textSize="18sp"
+                android:textSize="21sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_weekday"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginLeft="6dp"
+                android:layout_marginLeft="8dp"
                 android:maxLines="1"
                 android:textColor="@color/widget_muted"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
         </LinearLayout>
 
         <ImageView
             android:id="@+id/widget_add"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:background="@drawable/widget_add_bg"
             android:contentDescription="打开日历"
             android:padding="7dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_widget_add" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_header_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/widget_divider" />
 
     <ListView
         android:id="@+id/widget_list"
@@ -62,14 +67,16 @@
         android:divider="@null"
         android:dividerHeight="0dp"
         android:scrollbars="vertical"
-        android:fadeScrollbars="false"
+        android:fadeScrollbars="true"
         android:scrollbarStyle="insideInset"
         android:scrollbarThumbVertical="@drawable/widget_scrollbar"
         android:scrollbarSize="3dp"
         android:overScrollMode="never"
         android:clipToPadding="false"
-        android:paddingTop="2dp"
-        android:paddingBottom="6dp" />
+        android:paddingLeft="20dp"
+        android:paddingTop="4dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="12dp" />
 
     <LinearLayout
         android:id="@+id/widget_message_box"
@@ -78,6 +85,9 @@
         android:layout_weight="1"
         android:gravity="center"
         android:orientation="vertical"
+        android:paddingLeft="20dp"
+        android:paddingRight="20dp"
+        android:paddingBottom="12dp"
         android:visibility="gone">
 
         <TextView

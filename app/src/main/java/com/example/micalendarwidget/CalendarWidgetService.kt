@@ -80,7 +80,7 @@ private class CalendarViewsFactory(private val context: Context) :
                 val startColor = ContextCompat.getColor(
                     context,
                     when {
-                        event.allDay || isOngoing -> R.color.widget_accent
+                        isOngoing -> R.color.widget_accent
                         isPast -> R.color.widget_past_text
                         else -> R.color.widget_time
                     }
@@ -90,21 +90,11 @@ private class CalendarViewsFactory(private val context: Context) :
                     if (isPast) R.color.widget_past_text else R.color.widget_muted
                 )
 
-                setInt(
-                    R.id.event_row,
-                    "setBackgroundResource",
-                    if (isOngoing) R.drawable.widget_event_ongoing_bg else R.drawable.widget_event_row_bg
-                )
+                setInt(R.id.event_row, "setBackgroundResource", R.drawable.widget_event_row_bg)
                 setTextViewText(R.id.event_time_start, CalendarRepository.startText(event))
                 setTextColor(R.id.event_time_start, startColor)
-                setInt(
-                    R.id.event_time_start,
-                    "setBackgroundResource",
-                    if (event.allDay) R.drawable.widget_allday_badge_bg else 0
-                )
-                val padH = if (event.allDay) dp(6) else 0
-                val padV = if (event.allDay) dp(2) else 0
-                setViewPadding(R.id.event_time_start, padH, padV, padH, padV)
+                setInt(R.id.event_time_start, "setBackgroundResource", 0)
+                setViewPadding(R.id.event_time_start, 0, 0, 0, 0)
 
                 val end = CalendarRepository.endText(event)
                 if (end.isBlank()) {
@@ -173,9 +163,6 @@ private class CalendarViewsFactory(private val context: Context) :
         }
         return hash or EVENT_BIT
     }
-
-    private fun dp(value: Int): Int =
-        (value * context.resources.displayMetrics.density).toInt()
 
     private companion object {
         /** 缓存有效期：覆盖“广播刷新 → 桌面绑定”这几十毫秒。 */

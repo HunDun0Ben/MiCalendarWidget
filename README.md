@@ -24,14 +24,13 @@
 
 ## 功能
 
-- 浅色 / 深色自适应半透明玻璃卡片（`values-night` 自动跟随系统深浅色）
-- 头部拉开日期（粗体）与星期（浅灰）层级，右上角为带按压态的圆形矢量 `＋` 按钮
-- 按天分组：**今天**直接接在头部下方；未来天用「细分割线 + 相对日期小标题」（明天显示 `明天 · M月d日 星期X`，后天显示 `后天 · M月d日 星期X`，更远显示 `M月d日 星期X`）
+- 浅色 / 深色自适应半透明通透玻璃卡片（头部微提亮并配贯通细分割线，`values-night` 自动跟随系统深浅色）
+- 头部拉开日期（21sp 粗体）与星期（14sp 中灰）层级，右上角为无底色极简细线 `＋` 按钮（按压时显示轻灰反馈）
+- 按天分组：**今天**直接接在头部分割线下方；未来天用「细分割线 + 深色 16sp 日期标题」（紧凑格式 `M月d日星期X`）
 - 今天没有日程时显示 `今天没有日程`
-- 每个事件一行：左侧两行时间（开始 / 结束）+ 3dp 圆角胶囊事件色竖条 + 标题，带圆角点击态反馈
-- 当日时间状态区分：进行中事件浅底高亮并强调开始时间，已结束事件柔和弱化
-- 全天事件排在当天定时事件之前，时间列显示带柔和胶囊底色的 `全天` 标签
-- 内容超出卡片高度时可滚动，右侧常显 3dp 主题化滚动条
+- 全列严格左对齐：左侧粗体开始时间 / 中灰结束时间 + 3dp 圆角胶囊事件色竖条 + 15sp 标题，间距舒展，带圆角点击态反馈
+- 色彩克制：仅保留事件色竖条与进行中开始时间高亮，已结束事件柔和弱化，全天事件排在当天定时事件之前
+- 内容超出卡片高度时可滚动，右侧 3dp 主题化滚动条平时自动淡出、滑动时显示
 - `＋` 直接打开澎湃 OS 日历首页，不出现「笔记 / Google」选择框
 - 点击事件行打开日历并定位到该事件当天
 - 点击顶部日期区域立即刷新
@@ -164,11 +163,12 @@ app/src/main/
     ├── layout/widget_event_row.xml        事件行（两行时间 + 圆角色条 + 标题）
     ├── layout/widget_day_header.xml       天标题（分割线 + 相对日期）
     ├── layout/widget_empty_state.xml      `今天没有日程`
-    ├── drawable/widget_background.xml     半透明圆角背景 + 1dp 边框
+    ├── drawable/widget_background.xml     半透明圆角背景 + 1dp 高光边框
+    ├── drawable/widget_header_bg.xml      头部微提亮顶部圆角背景
     ├── drawable/widget_scrollbar.xml      3dp 主题化滚动条
     ├── drawable/event_color_bar.xml       圆角胶囊事件色条模板
-    ├── drawable/ic_widget_add.xml         右上角矢量加号图标
-    ├── drawable/widget_add_bg.xml         右上角圆形按钮按压态背景
+    ├── drawable/ic_widget_add.xml         右上角极简细线矢量加号图标
+    ├── drawable/widget_add_bg.xml         右上角透明按压态圆形背景
     ├── drawable/widget_event_row_bg.xml   普通事件行圆角按压态背景
     ├── drawable/widget_event_ongoing_bg.xml 进行中事件行浅底高亮背景
     ├── drawable/widget_allday_badge_bg.xml  全天标签胶囊底色

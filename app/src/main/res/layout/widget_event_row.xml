@@ -3,49 +3,49 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/widget_event_row_bg"
-    android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingLeft="4dp"
-    android:paddingTop="6dp"
-    android:paddingRight="6dp"
-    android:paddingBottom="6dp">
+    android:orientation="horizontal"
+    android:paddingTop="8dp"
+    android:paddingRight="4dp"
+    android:paddingBottom="8dp">
 
     <LinearLayout
-        android:layout_width="50dp"
+        android:layout_width="46dp"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:gravity="end">
+        android:gravity="start"
+        android:orientation="vertical">
 
         <TextView
             android:id="@+id/event_time_start"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="end"
+            android:gravity="start"
             android:maxLines="1"
             android:textColor="@color/widget_time"
-            android:textSize="13sp" />
+            android:textSize="14sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/event_time_end"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:gravity="end"
+            android:layout_marginTop="2dp"
+            android:gravity="start"
             android:maxLines="1"
             android:textColor="@color/widget_muted"
-            android:textSize="11sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <ImageView
         android:id="@+id/event_color"
         android:layout_width="3dp"
         android:layout_height="match_parent"
-        android:layout_marginLeft="8dp"
-        android:layout_marginRight="10dp"
-        android:minHeight="18dp"
+        android:layout_marginLeft="10dp"
+        android:layout_marginRight="12dp"
+        android:importantForAccessibility="no"
+        android:minHeight="32dp"
         android:scaleType="fitXY"
-        android:src="@drawable/event_color_bar"
-        android:importantForAccessibility="no" />
+        android:src="@drawable/event_color_bar" />
 
     <TextView
         android:id="@+id/event_title"
@@ -55,5 +55,5 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/widget_text"
-        android:textSize="14sp" />
+        android:textSize="15sp" />
 </LinearLayout>

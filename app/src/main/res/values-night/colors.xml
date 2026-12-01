@@ -1,11 +1,13 @@
 <resources>
-    <color name="widget_bg">#E61B1E26</color>
-    <color name="widget_border">#24FFFFFF</color>
+    <color name="widget_bg">#BF1A1D24</color>
+    <color name="widget_header_bg">#14FFFFFF</color>
+    <color name="widget_border">#26FFFFFF</color>
     <color name="widget_text">#FFF3F4F6</color>
-    <color name="widget_time">#FFD1D5DB</color>
-    <color name="widget_muted">#FF8E95A3</color>
-    <color name="widget_divider">#1AFFFFFF</color>
+    <color name="widget_time">#FFE5E7EB</color>
+    <color name="widget_muted">#FFA0A7B4</color>
+    <color name="widget_divider">#1EFFFFFF</color>
     <color name="widget_accent">#FF5B8CFF</color>
+    <color name="widget_add_icon">#FFE5E7EB</color>
     <color name="widget_add_bg">#265B8CFF</color>
     <color name="widget_add_pressed">#405B8CFF</color>
     <color name="widget_past_text">#FF6B7280</color>

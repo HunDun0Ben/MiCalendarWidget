@@ -2,9 +2,9 @@
     android:id="@+id/empty_text"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingTop="14dp"
-    android:paddingBottom="10dp"
     android:maxLines="1"
-    android:textColor="@color/widget_muted"
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp"
     android:text="今天没有日程"
-    android:textSize="13sp" />
+    android:textColor="@color/widget_muted"
+    android:textSize="14sp" />
