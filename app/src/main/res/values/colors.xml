@@ -12,4 +12,5 @@
     <color name="widget_ongoing_bg">#142F6BFF</color>
     <color name="widget_allday_chip_bg">#142F6BFF</color>
     <color name="widget_row_pressed">#0D000000</color>
+    <color name="widget_scrollbar">#33000000</color>
 </resources>

@@ -1,0 +1,21 @@
+<resources>
+    <color name="widget_bg">#E61B1E26</color>
+    <color name="widget_border">#24FFFFFF</color>
+    <color name="widget_text">#FFF3F4F6</color>
+    <color name="widget_time">#FFD1D5DB</color>
+    <color name="widget_muted">#FF8E95A3</color>
+    <color name="widget_divider">#1AFFFFFF</color>
+    <color name="widget_accent">#FF5B8CFF</color>
+    <color name="widget_add_bg">#265B8CFF</color>
+    <color name="widget_add_pressed">#405B8CFF</color>
+    <color name="widget_past_text">#FF6B7280</color>
+    <color name="widget_ongoing_bg">#245B8CFF</color>
+    <color name="widget_allday_chip_bg">#245B8CFF</color>
+    <color name="widget_row_pressed">#14FFFFFF</color>
+    <color name="widget_scrollbar">#4DFFFFFF</color>
+    <color name="app_bg">#FF111318</color>
+    <color name="app_card_bg">#FF1B1E26</color>
+    <color name="app_card_border">#1FFFFFFF</color>
+    <color name="app_secondary_btn_bg">#FF262A35</color>
+    <color name="app_secondary_btn_text">#FFF3F4F6</color>
+</resources>
