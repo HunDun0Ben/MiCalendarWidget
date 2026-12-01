@@ -61,7 +61,13 @@ object CalendarRepository {
             PackageManager.PERMISSION_GRANTED
 
     fun dayTitle(date: LocalDate): String =
-        date.format(dateFormat) + " " + date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.CHINA)
+        headerDateText(date) + " " + headerWeekdayText(date)
+
+    fun headerDateText(date: LocalDate): String =
+        date.format(dateFormat)
+
+    fun headerWeekdayText(date: LocalDate): String =
+        date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.CHINA)
 
     fun futureDayTitle(date: LocalDate, today: LocalDate): String =
         when (ChronoUnit.DAYS.between(today, date)) {

@@ -6,4 +6,6 @@
     <color name="widget_muted">#FF8A8F99</color>
     <color name="widget_divider">#14000000</color>
     <color name="widget_accent">#FF2F6BFF</color>
+    <color name="widget_add_bg">#1A2F6BFF</color>
+    <color name="widget_add_pressed">#332F6BFF</color>
 </resources>

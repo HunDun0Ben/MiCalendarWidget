@@ -133,7 +133,9 @@ object WidgetRefresher {
 
     private fun updateContainer(context: Context, manager: AppWidgetManager, id: Int) {
         val views = RemoteViews(context.packageName, R.layout.widget_calendar)
-        views.setTextViewText(R.id.widget_date, CalendarRepository.dayTitle(today()))
+        val todayDate = today()
+        views.setTextViewText(R.id.widget_date, CalendarRepository.headerDateText(todayDate))
+        views.setTextViewText(R.id.widget_weekday, CalendarRepository.headerWeekdayText(todayDate))
         views.setOnClickPendingIntent(
             R.id.widget_add,
             activityPending(context, REQUEST_ADD, CalendarLauncher.homeIntent(context))
