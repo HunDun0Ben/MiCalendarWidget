@@ -6,6 +6,7 @@ app/build/
 captures/
 .externalNativeBuild/
 .cxx/
+outputs/
 
 # 本机路径配置
 local.properties
