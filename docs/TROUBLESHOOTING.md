@@ -17,6 +17,8 @@
 11. `APPWIDGET_UPDATE` 是受保护广播，shell 发不出去
 12. 屏幕熄灭时 JobScheduler 被推迟
 13. 全量刷新太慢：双份重建 + 30 天查询
+14. 全天事件跨时区归日错位与点击偏移
+15. 移除全部小部件后 JobScheduler 仍残留唤醒
 
 ---
 
@@ -318,12 +320,12 @@ e: CalendarWidgetService.kt:86:5 'getItemViewType' overrides nothing.
 
 ### 解法
 
-删掉 `getItemViewType` 重写，`getViewTypeCount()` 返回 1 即可。
+删掉 `getItemViewType` 重写；但 `getViewTypeCount()` **不能写死为 `1`**，必须返回 `getViewAt()` 实际会用到的不同布局数量（当前为 `3`：`widget_day_header`、`widget_event_row`、`widget_empty_state`）。`RemoteViewsAdapter` 内部会按 `RemoteViews` 的布局 ID 自动归类复用；若写 `1`，桌面 `ListView` 会在多种行布局之间错误复用并频繁丢弃重建视图。
 
 ### 预防
 
-不确定接口签名时，直接看 `RemoteViewsService.RemoteViewsFactory` 的源码或文档，
-不要按 `Adapter` 的经验套。
+- 不确定接口签名时，直接看 `RemoteViewsService.RemoteViewsFactory` 的源码或文档，不要按 `BaseAdapter` 的经验套
+- 每次新增或删减 `getViewAt()` 返回的 layout 文件，都要同步更新 `getViewTypeCount()`
 
 ---
 
@@ -530,3 +532,50 @@ JOB #.../3233 ...
 
 - 小部件刷新要区分「容器」和「数据」两条路径
 - 任何「全量重建」都要问一句：能不能只重算变化的那部分
+
+---
+
+## 14. 全天事件跨时区归日错位与点击偏移
+
+### 现象
+
+在东八区（`Asia/Shanghai`）正常，但系统切换到西半球时区（如 UTC-8）后，全天事件会向前错位一天，点击全天事件打开日历也会落到前一天。
+
+### 根因
+
+Android `CalendarContract.Instances` 规范中，全天事件（`ALL_DAY = 1`）的 `BEGIN` / `END` 以 **UTC 00:00** 存储。
+
+- 在 UTC+8 下，UTC 00:00 转本地时间是当天 08:00，恰好掩盖了问题；
+- 在 UTC-8 下，UTC 00:00 转本地时间会变成前一天 16:00，按本地时区归日或直接把 `event.start` 传给日历跳转 URI 都会错一天。
+
+### 解法
+
+1. 查询 `Instances` 时取本地区间 `[localStart, localEnd]` 与 UTC 区间 `[utcStart, utcEnd]` 的并集；
+2. 全天事件按 `ZoneOffset.UTC` 归属日期（跨多天且 `end > utcStart` 时归到今天），定时事件仍按本地时区归日并过滤边界外记录；
+3. 点击全天事件跳转日历时，将归属日期转成本地当天零点时间戳传入 `CalendarLauncher.dayUri()`。
+
+### 预防
+
+处理 `CalendarContract` 时间戳时，必须始终区分 `allDay == true`（UTC 零点）与普通定时事件（本地时区）。
+
+---
+
+## 15. 移除全部小部件后 JobScheduler 仍残留唤醒
+
+### 现象
+
+从桌面删掉全部「日程小部件」后，系统每次修改日历仍会通过 `CalendarJobService` 唤醒应用进程并重新注册下一次监听任务。
+
+### 根因
+
+`CalendarWidgetProvider` 未覆写 `onDisabled()`，且 `CalendarJobService` / `BootReceiver` / `MainActivity` 无条件调用 `WidgetJob.schedule()`。
+
+### 解法
+
+1. 在 `WidgetJob` 新增 `hasWidgets()`、`scheduleIfNeeded()`、`cancel()`；
+2. 在 `CalendarWidgetProvider.onDisabled()` 中调用 `WidgetJob.cancel(context)` 和 `AgendaCache.clear()`；
+3. `CalendarJobService`、`BootReceiver`、`MainActivity` 统一改调 `WidgetJob.scheduleIfNeeded()`，无活跃小部件时不再注册。
+
+### 预防
+
+任何与桌面小部件绑定的后台监听（JobScheduler / Alarm / Observer），都必须成对实现 `onEnabled()` 注册与 `onDisabled()` 清理。

@@ -24,16 +24,19 @@
 
 ## 功能
 
-- 浅色半透明玻璃卡片、深色文字、右上角 `＋`
-- 按天分组：**今天**直接接在头部下方；之后有日程的天用「细分割线 + 日期小标题」
+- 浅色 / 深色自适应半透明玻璃卡片（`values-night` 自动跟随系统深浅色）
+- 头部拉开日期（粗体）与星期（浅灰）层级，右上角为带按压态的圆形矢量 `＋` 按钮
+- 按天分组：**今天**直接接在头部下方；未来天用「细分割线 + 相对日期小标题」（明天显示 `明天 · M月d日 星期X`，后天显示 `后天 · M月d日 星期X`，更远显示 `M月d日 星期X`）
 - 今天没有日程时显示 `今天没有日程`
-- 每个事件一行：左侧两行时间（开始 / 结束）+ 3dp 事件色竖条 + 标题
-- 全天事件显示 `全天`，并排在当天定时事件之前
-- 内容超出卡片高度时可滚动，右侧常显 3dp 滚动条
+- 每个事件一行：左侧两行时间（开始 / 结束）+ 3dp 圆角胶囊事件色竖条 + 标题，带圆角点击态反馈
+- 当日时间状态区分：进行中事件浅底高亮并强调开始时间，已结束事件柔和弱化
+- 全天事件排在当天定时事件之前，时间列显示带柔和胶囊底色的 `全天` 标签
+- 内容超出卡片高度时可滚动，右侧常显 3dp 主题化滚动条
 - `＋` 直接打开澎湃 OS 日历首页，不出现「笔记 / Google」选择框
 - 点击事件行打开日历并定位到该事件当天
 - 点击顶部日期区域立即刷新
-- 日历数据变更后自动刷新（后台，无需回到桌面）
+- 日历数据变更后自动刷新（后台，无需回到桌面）；移除最后一个小部件时自动取消后台监听任务
+- 适配 Android 12+ 小部件选择器静态预览（`4×3`）及应用首页实时预览卡片与深浅色系统栏
 
 ---
 
@@ -72,7 +75,7 @@
 | JobScheduler 内容变化触发 | `CalendarJobService` | 进程被 MIUI 冻结时也能唤醒 |
 | 系统周期 `APPWIDGET_UPDATE`（30 分钟） | `CalendarWidgetProvider.onUpdate()` | 兜底 |
 
-另外还会监听 `TIME_SET` / `TIMEZONE_CHANGED` / `DATE_CHANGED`，以及自定义的 `ACTION_REFRESH`。
+另外还会监听 `TIME_SET` / `TIMEZONE_CHANGED` / `DATE_CHANGED`，以及应用内部显式发送的 `ACTION_REFRESH`（已从公开 `<intent-filter>` 移除以收紧暴露面）。当桌面上最后一个小部件被移除时，`CalendarWidgetProvider.onDisabled()` 会自动取消 JobScheduler 任务并清空内存缓存；`BootReceiver` 仅响应系统 `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` 且仅在存在小部件时才注册任务。
 
 > **为什么需要 JobScheduler：** MIUI 的 Greezer 会直接丢弃发给「已缓存进程」的
 > `PROVIDER_CHANGED` 广播（日志 `Greezer Denial`）。系统日历组件是系统应用，
@@ -156,16 +159,27 @@ app/src/main/
 │   ├── BootReceiver.kt                    开机 / 覆盖安装后重新注册任务
 │   └── MainActivity.kt                    权限申请、手动刷新入口
 └── res/
-    ├── layout/widget_calendar.xml         卡片根布局（头部 + ListView + 权限提示）
-    ├── layout/widget_event_row.xml        事件行（两行时间 + 竖条 + 标题）
-    ├── layout/widget_day_header.xml       天标题（分割线 + 日期）
+    ├── layout/widget_calendar.xml         卡片根布局（头部 + ListView + 权限引导）
+    ├── layout/widget_calendar_preview.xml 小部件选择器与首页内嵌的静态预览布局
+    ├── layout/widget_event_row.xml        事件行（两行时间 + 圆角色条 + 标题）
+    ├── layout/widget_day_header.xml       天标题（分割线 + 相对日期）
     ├── layout/widget_empty_state.xml      `今天没有日程`
-    ├── drawable/widget_background.xml     浅色半透明圆角 + 1dp 边框
-    ├── drawable/widget_scrollbar.xml      3dp 滚动条
-    ├── drawable/event_time_background.xml 时间列背景
-    ├── values/colors.xml                  配色
-    ├── values/styles.xml                  主题
-    └── xml/calendar_widget_info.xml       尺寸与 30 分钟更新周期
+    ├── drawable/widget_background.xml     半透明圆角背景 + 1dp 边框
+    ├── drawable/widget_scrollbar.xml      3dp 主题化滚动条
+    ├── drawable/event_color_bar.xml       圆角胶囊事件色条模板
+    ├── drawable/ic_widget_add.xml         右上角矢量加号图标
+    ├── drawable/widget_add_bg.xml         右上角圆形按钮按压态背景
+    ├── drawable/widget_event_row_bg.xml   普通事件行圆角按压态背景
+    ├── drawable/widget_event_ongoing_bg.xml 进行中事件行浅底高亮背景
+    ├── drawable/widget_allday_badge_bg.xml  全天标签胶囊底色
+    ├── drawable/widget_cta_pill_bg.xml    未授权态引导按钮底色
+    ├── drawable/event_time_background.xml 预留时间列背景
+    ├── values/colors.xml                  浅色主题配色
+    ├── values/strings.xml                 小部件描述文案
+    ├── values/styles.xml                  浅色应用主题
+    ├── values-night/colors.xml            深色主题配色
+    ├── values-night/styles.xml            深色应用主题
+    └── xml/calendar_widget_info.xml       尺寸、预览布局、描述与 30 分钟更新周期
 ```
 
 ---

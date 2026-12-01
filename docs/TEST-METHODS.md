@@ -118,8 +118,7 @@ Broadcast completed: result=0
 
 随后 1 秒内应出现 `refresh src=container ...`。
 
-> 这是自定义广播，只用于手动验证。它**不能**用来证明
-> `PROVIDER_CHANGED` 过滤器是否生效（见 TM-6 的注意事项）。
+> 这是自定义广播，已从公开 `<intent-filter>` 移除，**必须**带 `-n $PKG/.CalendarWidgetProvider` 显式发送；仅用于手动验证，**不能**用来证明 `PROVIDER_CHANGED` 过滤器是否生效（见 TM-6 的注意事项）。
 
 ---
 
@@ -172,7 +171,8 @@ $ADB shell dumpsys jobscheduler | grep -E "START|STOP" | grep -i micalendar
 期望：每次日历变更后出现一对 `START` / `STOP`。
 
 > 内容触发任务是**一次性**的：执行完会被系统移除，需要应用重新注册。
-> 如果只看到一次 `START` 之后再也没有，说明重新注册失败。
+> 如果桌面上仍有小部件但只看到一次 `START` 之后再也没有，说明重新注册失败。
+> 反之，移除桌面上最后一个小部件后，该命令应无输出（计数为 `0`），证明 `onDisabled()` 已正确取消任务。
 
 ---
 

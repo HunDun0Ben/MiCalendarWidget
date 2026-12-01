@@ -13,4 +13,9 @@
     <color name="widget_allday_chip_bg">#142F6BFF</color>
     <color name="widget_row_pressed">#0D000000</color>
     <color name="widget_scrollbar">#33000000</color>
+    <color name="app_bg">#FFF4F6FA</color>
+    <color name="app_card_bg">#FFFFFFFF</color>
+    <color name="app_card_border">#14000000</color>
+    <color name="app_secondary_btn_bg">#FFE8ECF4</color>
+    <color name="app_secondary_btn_text">#FF14161A</color>
 </resources>
