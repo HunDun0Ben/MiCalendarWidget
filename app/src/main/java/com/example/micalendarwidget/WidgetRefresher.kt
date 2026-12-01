@@ -35,6 +35,7 @@ object WidgetRefresher {
     private var workerRunning = false
     private var pending = false
     private var pendingFullRoot = false
+    private var pendingForceList = false
     private val finishers = ArrayList<BroadcastReceiver.PendingResult>()
     private val completions = ArrayList<() -> Unit>()
 
@@ -42,11 +43,13 @@ object WidgetRefresher {
         context: Context,
         fullRoot: Boolean,
         result: BroadcastReceiver.PendingResult? = null,
+        forceList: Boolean = false,
         onDone: (() -> Unit)? = null
     ) {
         synchronized(lock) {
             pending = true
             if (fullRoot) pendingFullRoot = true
+            if (forceList) pendingForceList = true
             if (result != null) finishers.add(result)
             if (onDone != null) completions.add(onDone)
             if (workerRunning) return
@@ -57,21 +60,27 @@ object WidgetRefresher {
     }
 
     private fun drain(context: Context) {
+        var toFinish: Pair<List<BroadcastReceiver.PendingResult>, List<() -> Unit>>? = null
         try {
             Thread.sleep(SETTLE_MS)
             while (true) {
-                val fullRoot = synchronized(lock) {
+                val requestFlags = synchronized(lock) {
                     if (!pending) {
-                        finishAllLocked()
-                        return
+                        toFinish = detachCallbacksLocked()
+                        null
+                    } else {
+                        pending = false
+                        val full = pendingFullRoot
+                        val force = pendingForceList
+                        pendingFullRoot = false
+                        pendingForceList = false
+                        full to force
                     }
-                    pending = false
-                    val full = pendingFullRoot
-                    pendingFullRoot = false
-                    full
-                }
+                } ?: break
+
+                val (fullRoot, forceList) = requestFlags
                 try {
-                    refresh(context, fullRoot)
+                    refresh(context, fullRoot, forceList)
                 } catch (t: Throwable) {
                     Log.e(TAG, "refresh failed", t)
                 }
@@ -79,25 +88,30 @@ object WidgetRefresher {
             }
         } catch (t: Throwable) {
             Log.e(TAG, "refresh worker crashed", t)
-            synchronized(lock) { finishAllLocked() }
+            toFinish = synchronized(lock) { detachCallbacksLocked() }
         }
-    }
-
-    private fun finishAllLocked() {
-        workerRunning = false
-        if (finishers.isNotEmpty()) {
-            val results = finishers.toList()
-            finishers.clear()
+        toFinish?.let { (results, callbacks) ->
             results.forEach { runCatching { it.finish() } }
-        }
-        if (completions.isNotEmpty()) {
-            val callbacks = completions.toList()
-            completions.clear()
             callbacks.forEach { runCatching { it() } }
         }
     }
 
-    private fun refresh(context: Context, fullRoot: Boolean) {
+    private fun detachCallbacksLocked(): Pair<List<BroadcastReceiver.PendingResult>, List<() -> Unit>> {
+        workerRunning = false
+        val results = if (finishers.isNotEmpty()) {
+            finishers.toList().also { finishers.clear() }
+        } else {
+            emptyList()
+        }
+        val callbacks = if (completions.isNotEmpty()) {
+            completions.toList().also { completions.clear() }
+        } else {
+            emptyList()
+        }
+        return results to callbacks
+    }
+
+    private fun refresh(context: Context, fullRoot: Boolean, forceList: Boolean) {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(
             ComponentName(context, CalendarWidgetProvider::class.java)
@@ -116,15 +130,15 @@ object WidgetRefresher {
 
         Log.i(
             TAG,
-            "refresh src=${source(fullRoot)} changed=$changed days=${snapshot.days.size} " +
-                "end=${snapshot.windowEnd} wide=${snapshot.needsWideScan}"
+            "refresh src=${source(fullRoot)} changed=$changed forceList=$forceList " +
+                "days=${snapshot.days.size} end=${snapshot.windowEnd} wide=${snapshot.needsWideScan}"
         )
 
         if (fullRoot) {
             ids.forEach { updateContainer(context, manager, it) }
         }
-        if (changed) {
-            // 只有显示内容真的变了才让桌面重绑列表
+        if (changed || forceList) {
+            // 内容、时区、今日时间状态变化或手动刷新时让桌面重绑列表
             ids.forEach { manager.notifyAppWidgetViewDataChanged(it, R.id.widget_list) }
         }
     }

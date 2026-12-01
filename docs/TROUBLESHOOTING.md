@@ -19,6 +19,8 @@
 13. 全量刷新太慢：双份重建 + 30 天查询
 14. 全天事件跨时区归日错位与点击偏移
 15. 移除全部小部件后 JobScheduler 仍残留唤醒
+16. 列表文字硬编码 ARGB 导致深浅色切换后颜色冻住
+17. 日历数据未变时，今日日程「进行中 / 已结束」状态不更新
 
 ---
 
@@ -579,3 +581,45 @@ Android `CalendarContract.Instances` 规范中，全天事件（`ALL_DAY = 1`）
 ### 预防
 
 任何与桌面小部件绑定的后台监听（JobScheduler / Alarm / Observer），都必须成对实现 `onEnabled()` 注册与 `onDisabled()` 清理。
+
+---
+
+## 16. 列表文字硬编码 ARGB 导致深浅色切换后颜色冻住
+
+### 现象
+
+系统切换深色 / 浅色模式后，小部件卡片背景和顶部日期正常跟随变化，但 `ListView` 里的事件文字颜色偶尔停留在切换前的模式。
+
+### 根因
+
+`CalendarWidgetService.getViewAt()` 曾通过 `ContextCompat.getColor(applicationContext, R.color.xxx)` 把颜色资源解析为固定的 ARGB 整数，再调用 `RemoteViews.setTextColor(viewId, int)` 写入。该操作会覆盖 XML 中的 `@color/...` 资源引用，导致桌面重绘深浅色时无法重新解析颜色。
+
+### 解法
+
+在 API 31+（Android 12 及以上）改用 `RemoteViews.setColorStateList(viewId, "setTextColor", colorRes)` 传递颜色资源 ID，由桌面按当前深浅色配置动态解析，同时每次绑定显式覆盖以防止 `ListView` 视图复用串色；API 26–30 保留 `setTextColor` 兼容分支。
+
+### 预防
+
+在 `RemoteViews` 中修改需要跟随深浅色切换的文字颜色时，API 31+ 优先传递 `@ColorRes` 资源 ID，避免提前解析成固定 ARGB 整数。
+
+---
+
+## 17. 日历数据未变时，今日日程「进行中 / 已结束」状态不更新
+
+### 现象
+
+今天的定时日程跨过开始或结束时间后，若期间日历库没有增删改，即使触发了 30 分钟周期刷新或手动点击顶部日期刷新，事件仍停留在旧的「进行中」高亮或未弱化状态。
+
+### 根因
+
+`AgendaSnapshot` 过去只记录日程数据本身，`WidgetRefresher.refresh()` 仅以 `snapshot != previous` 决定是否调用 `notifyAppWidgetViewDataChanged()`；数据未变时不会重绑 `ListView`，也不会重跑 `getViewAt()`。
+
+### 解法
+
+1. 抽出 `CalendarRepository.temporalState()` 作为统一状态源，并在 `AgendaSnapshot` 中纳入 `temporalSignature`（今天定时日程的时间状态签名）与 `zoneId`（当前时区）；
+2. 数据指纹不变但今日日程跨越开始/结束时间或切换时区时，`snapshot != previous` 为 `true`，自动触发列表重绑；
+3. 手动刷新（`ACTION_REFRESH`）额外传递 `forceList = true`，确保用户主动点刷新时必定重绑列表。
+
+### 预防
+
+凡是在 `getViewAt()` 里依赖「当前时间 / 当前时区」计算展示状态的字段，都要纳入快照变更判定，避免被数据级增量缓存误跳过。

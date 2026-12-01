@@ -9,10 +9,7 @@
     <color name="widget_accent">#FF5B8CFF</color>
     <color name="widget_add_icon">#FFE5E7EB</color>
     <color name="widget_add_bg">#265B8CFF</color>
-    <color name="widget_add_pressed">#405B8CFF</color>
     <color name="widget_past_text">#FF6B7280</color>
-    <color name="widget_ongoing_bg">#245B8CFF</color>
-    <color name="widget_allday_chip_bg">#245B8CFF</color>
     <color name="widget_row_pressed">#14FFFFFF</color>
     <color name="widget_scrollbar">#4DFFFFFF</color>
     <color name="app_bg">#FF111318</color>

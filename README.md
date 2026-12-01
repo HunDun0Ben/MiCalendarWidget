@@ -94,24 +94,24 @@
 WidgetRefresher（单线程队列，40ms 合并窗口）
   ├─ fullRoot=false：增量刷新
   │    ├─ 只查 [today, windowEnd]
-  │    ├─ 指纹不变 → 什么都不做（0 次桌面重绘）
-  │    └─ 指纹变了 → 重建列表 + notifyAppWidgetViewDataChanged
+  │    ├─ 数据指纹、时区与今日时间状态均未变 → 什么都不做（0 次桌面重绘）
+  │    └─ 数据、时区或今日进行中/已结束状态有变化 → 重建列表 + notifyAppWidgetViewDataChanged
   │
   └─ fullRoot=true：容器 + 数据
        ├─ 全量重建快照
        ├─ updateAppWidget（日期、加号、adapter 指令）
-       └─ 数据有变化时 notifyAppWidgetViewDataChanged
+       └─ 数据/时区/今日时间状态变化，或手动刷新（forceList=true）时 notifyAppWidgetViewDataChanged
 ```
 
 ### 增量判定
 
-缓存里保存 `[today, windowEnd]` 内所有实例的指纹：
+缓存里保存 `[today, windowEnd]` 内所有实例的指纹，同时记录当前时区 ID（`zoneId`）与今天定时日程的时间状态签名（`temporalSignature`：未开始 / 进行中 / 已结束）：
 
 ```
 EVENT_ID | 标题 | 开始 | 结束 | 颜色 | 全天
 ```
 
-每次数据变更只查这一段并比对：指纹相同就完全不刷新。这样「修改窗口外的日程」不会引起任何桌面重绘。
+每次数据变更只查这一段并比对：指纹、时区和今日时间状态都相同就完全不刷新。这样「修改窗口外的日程」不会引起任何桌面重绘；同时当今天的定时日程跨过开始/结束时间，或用户手动点击刷新时，列表会及时更新高亮与灰态。
 
 ### 缓存
 
@@ -126,15 +126,16 @@ EVENT_ID | 标题 | 开始 | 结束 | 颜色 | 全天
 唯一需要关注的日志 tag 是 `CalendarWidget`：
 
 ```
-I/CalendarWidget: refresh src=data changed=false days=3 end=2026-11-08 wide=false
-I/CalendarWidget: refresh src=container changed=true days=3 end=2026-11-08 wide=false
+I/CalendarWidget: refresh src=data changed=false forceList=false days=3 end=2026-11-08 wide=false
+I/CalendarWidget: refresh src=container changed=true forceList=true days=3 end=2026-11-08 wide=false
 I/CalendarWidget: calendar component=ComponentInfo{com.android.calendar/com.android.calendar.homepage.AllInOneActivity} (explicit)
 ```
 
 | 字段 | 含义 |
 |---|---|
 | `src` | `data` = 只刷列表；`container` = 容器 + 列表 |
-| `changed` | 显示内容是否真的变了；`false` 时不会触发桌面重绘 |
+| `changed` | 数据指纹、时区或今日时间状态是否变化；`false` 且 `forceList=false` 时不触发桌面重绘 |
+| `forceList` | 是否强制重绑列表（仅手动刷新 `ACTION_REFRESH` 为 `true`） |
 | `days` | 当前显示的天数（今天 + 最多 2 个未来天） |
 | `end` | `windowEnd` |
 | `wide` | 30 天内不足 2 个有日程的天，任何变更都会全量重算 |
@@ -169,11 +170,8 @@ app/src/main/
     ├── drawable/event_color_bar.xml       圆角胶囊事件色条模板
     ├── drawable/ic_widget_add.xml         右上角极简细线矢量加号图标
     ├── drawable/widget_add_bg.xml         右上角透明按压态圆形背景
-    ├── drawable/widget_event_row_bg.xml   普通事件行圆角按压态背景
-    ├── drawable/widget_event_ongoing_bg.xml 进行中事件行浅底高亮背景
-    ├── drawable/widget_allday_badge_bg.xml  全天标签胶囊底色
+    ├── drawable/widget_event_row_bg.xml   事件行圆角按压态背景
     ├── drawable/widget_cta_pill_bg.xml    未授权态引导按钮底色
-    ├── drawable/event_time_background.xml 预留时间列背景
     ├── values/colors.xml                  浅色主题配色
     ├── values/strings.xml                 小部件描述文案
     ├── values/styles.xml                  浅色应用主题

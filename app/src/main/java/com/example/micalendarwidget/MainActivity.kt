@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : Activity() {
     private val requestCode = 42
+    private var renderedGranted: Boolean? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -35,7 +36,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        show()
+        val granted = CalendarRepository.hasPermission(this)
+        val previous = renderedGranted
+        if (previous != null && previous != granted) {
+            requestWidgetRefresh()
+        }
+        show(granted)
     }
 
     private fun configureSystemBars() {
@@ -46,8 +52,10 @@ class MainActivity : Activity() {
         controller.isAppearanceLightNavigationBars = !isNight
     }
 
-    private fun show() {
-        val granted = CalendarRepository.hasPermission(this)
+    private fun show(granted: Boolean) {
+        if (renderedGranted == granted) return
+        renderedGranted = granted
+
         val appBg = color(R.color.app_bg)
         val cardBg = color(R.color.app_card_bg)
         val cardBorder = color(R.color.app_card_border)
@@ -132,10 +140,7 @@ class MainActivity : Activity() {
                 startActivity(CalendarLauncher.homeIntent(this))
             })
             card.addView(actionButton("刷新小部件", secondaryBg, secondaryText, topMarginDp = 10) {
-                sendBroadcast(
-                    Intent(this, CalendarWidgetProvider::class.java)
-                        .setAction(CalendarWidgetProvider.ACTION_REFRESH)
-                )
+                requestWidgetRefresh()
                 Toast.makeText(this, "已请求刷新", Toast.LENGTH_SHORT).show()
             })
         } else {
@@ -147,6 +152,14 @@ class MainActivity : Activity() {
         root.addView(card)
         scroll.addView(root)
         setContentView(scroll)
+        ViewCompat.requestApplyInsets(root)
+    }
+
+    private fun requestWidgetRefresh() {
+        sendBroadcast(
+            Intent(this, CalendarWidgetProvider::class.java)
+                .setAction(CalendarWidgetProvider.ACTION_REFRESH)
+        )
     }
 
     private fun actionButton(
@@ -193,11 +206,7 @@ class MainActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == this.requestCode) {
-            sendBroadcast(
-                Intent(this, CalendarWidgetProvider::class.java)
-                    .setAction(CalendarWidgetProvider.ACTION_REFRESH)
-            )
-            show()
+            requestWidgetRefresh()
         }
     }
 

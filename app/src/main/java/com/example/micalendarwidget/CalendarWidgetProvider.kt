@@ -29,7 +29,9 @@ class CalendarWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            ACTION_REFRESH,
+            ACTION_REFRESH ->
+                WidgetRefresher.request(context, fullRoot = true, result = goAsync(), forceList = true)
+
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_DATE_CHANGED ->

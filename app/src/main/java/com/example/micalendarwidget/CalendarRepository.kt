@@ -27,13 +27,20 @@ data class CalendarEvent(
         get() = "$id|$title|$start|$end|$color|$allDay"
 }
 
+enum class EventTemporalState {
+    UPCOMING,
+    ONGOING,
+    PAST
+}
+
 data class DayGroup(val date: LocalDate, val events: List<CalendarEvent>)
 
 /**
  * 小部件当前应该显示的内容。
  *
  * [signature] 只覆盖 [today, windowEnd] 这一段，用来快速判断一次日历变更
- * 是否落在“已经显示出来的日期”里。
+ * 是否落在“已经显示出来的日期”里；[zoneId] 与 [temporalSignature] 用来感知
+ * 时区切换以及今天定时日程“未开始 → 进行中 → 已结束”的状态变化。
  */
 data class AgendaSnapshot(
     val today: LocalDate,
@@ -43,7 +50,9 @@ data class AgendaSnapshot(
     val days: List<DayGroup>,
     val signature: Set<String>,
     /** 30 天内不足两个“有日程的未来天”，任何变更都可能改变窗口，只能全量重算。 */
-    val needsWideScan: Boolean
+    val needsWideScan: Boolean,
+    val zoneId: String = ZoneId.systemDefault().id,
+    val temporalSignature: List<String> = emptyList()
 )
 
 object CalendarRepository {
@@ -59,17 +68,28 @@ object CalendarRepository {
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun dayTitle(date: LocalDate): String =
-        headerDateText(date) + " " + headerWeekdayText(date)
-
     fun headerDateText(date: LocalDate): String =
         date.format(dateFormat)
 
     fun headerWeekdayText(date: LocalDate): String =
         date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.CHINA)
 
-    fun futureDayTitle(date: LocalDate, today: LocalDate): String =
+    fun futureDayTitle(date: LocalDate): String =
         headerDateText(date) + headerWeekdayText(date)
+
+    fun temporalState(
+        event: CalendarEvent,
+        eventDate: LocalDate,
+        today: LocalDate,
+        nowMillis: Long = System.currentTimeMillis()
+    ): EventTemporalState {
+        if (event.allDay || eventDate != today) return EventTemporalState.UPCOMING
+        if (event.end > event.start && nowMillis >= event.start && nowMillis < event.end) {
+            return EventTemporalState.ONGOING
+        }
+        if (event.end <= nowMillis) return EventTemporalState.PAST
+        return EventTemporalState.UPCOMING
+    }
 
     fun startText(event: CalendarEvent): String =
         if (event.allDay) "全天"
@@ -84,17 +104,20 @@ object CalendarRepository {
         context: Context,
         today: LocalDate = LocalDate.now(ZoneId.systemDefault())
     ): AgendaSnapshot {
-        if (!hasPermission(context)) return emptySnapshot(today)
+        val zoneId = ZoneId.systemDefault().id
+        val nowMillis = System.currentTimeMillis()
+        if (!hasPermission(context)) return emptySnapshot(today, zoneId)
         val raw = queryInstances(context, today, today.plusDays(SCAN_DAYS))
-        return assemble(today, raw)
+        return assemble(today, raw, zoneId, nowMillis)
     }
 
     /**
      * 增量刷新。
      *
      * 1. 只查 [today, windowEnd] 这一段（通常就是今天 + 接下来几天）；
-     * 2. 指纹没变 → 返回上一份快照，调用方可以完全不刷新；
-     * 3. 指纹变了 → 用这一段重建；如果未来天不足两个（例如显示中最后一天的
+     * 2. 数据指纹与今日时间状态都未变 → 返回上一份快照，调用方可以完全不刷新；
+     * 3. 数据指纹不变但今日日程跨越了开始/结束时间 → 更新 [AgendaSnapshot.temporalSignature]；
+     * 4. 指纹变了 → 用这一段重建；如果未来天不足两个（例如显示中最后一天的
      *    唯一一条日程被删除），再从 [windowEnd] 之后继续向后补扫。
      */
     fun refreshSnapshot(
@@ -102,27 +125,45 @@ object CalendarRepository {
         previous: AgendaSnapshot?,
         force: Boolean = false
     ): AgendaSnapshot {
-        val today = LocalDate.now(ZoneId.systemDefault())
-        if (!hasPermission(context)) return emptySnapshot(today)
-        if (force || previous == null || previous.today != today || previous.needsWideScan) {
+        val zone = ZoneId.systemDefault()
+        val zoneId = zone.id
+        val today = LocalDate.now(zone)
+        val nowMillis = System.currentTimeMillis()
+        if (!hasPermission(context)) return emptySnapshot(today, zoneId)
+        if (
+            force ||
+            previous == null ||
+            previous.today != today ||
+            previous.zoneId != zoneId ||
+            previous.needsWideScan
+        ) {
             return buildSnapshot(context, today)
         }
 
         val windowEnd = maxOf(previous.windowEnd, today)
         val raw = queryInstances(context, today, windowEnd)
-        if (signatureOf(raw, windowEnd) == previous.signature) return previous
+        if (signatureOf(raw, windowEnd) == previous.signature) {
+            val currentTemporal = temporalSignatureOf(previous.days, today, nowMillis)
+            return if (currentTemporal == previous.temporalSignature) {
+                previous
+            } else {
+                previous.copy(temporalSignature = currentTemporal)
+            }
+        }
 
-        val candidate = assemble(today, raw)
+        val candidate = assemble(today, raw, zoneId, nowMillis)
         if (candidate.days.size - 1 >= FUTURE_DAYS) return candidate
 
         // 显示窗口内的天数被删空了，从原来的 windowEnd 之后继续找下一个有日程的天。
         val tail = queryInstances(context, windowEnd.plusDays(1), today.plusDays(SCAN_DAYS))
-        return assemble(today, raw + tail)
+        return assemble(today, raw + tail, zoneId, nowMillis)
     }
 
     private fun assemble(
         today: LocalDate,
-        raw: List<Pair<LocalDate, CalendarEvent>>
+        raw: List<Pair<LocalDate, CalendarEvent>>,
+        zoneId: String,
+        nowMillis: Long
     ): AgendaSnapshot {
         val grouped = raw
             .sortedWith(
@@ -149,8 +190,26 @@ object CalendarRepository {
             windowEnd = windowEnd,
             days = days,
             signature = signatureOf(raw, windowEnd),
-            needsWideScan = futureDays < FUTURE_DAYS
+            needsWideScan = futureDays < FUTURE_DAYS,
+            zoneId = zoneId,
+            temporalSignature = temporalSignatureOf(days, today, nowMillis)
         )
+    }
+
+    private fun temporalSignatureOf(
+        days: List<DayGroup>,
+        today: LocalDate,
+        nowMillis: Long
+    ): List<String> {
+        val todayEvents = days.firstOrNull()?.takeIf { it.date == today }?.events.orEmpty()
+        return todayEvents.mapNotNull { event ->
+            if (event.allDay) {
+                null
+            } else {
+                val state = temporalState(event, today, today, nowMillis)
+                "${event.id}|${event.start}|${event.end}|${state.ordinal}"
+            }
+        }
     }
 
     private fun signatureOf(
@@ -161,12 +220,14 @@ object CalendarRepository {
         .map { it.second.signature }
         .toSet()
 
-    private fun emptySnapshot(today: LocalDate) = AgendaSnapshot(
+    private fun emptySnapshot(today: LocalDate, zoneId: String) = AgendaSnapshot(
         today = today,
         windowEnd = today,
         days = listOf(DayGroup(today, emptyList())),
         signature = emptySet(),
-        needsWideScan = false
+        needsWideScan = false,
+        zoneId = zoneId,
+        temporalSignature = emptyList()
     )
 
     /** 查询 [from, toInclusive] 内的实例，并按本地日期归属。 */

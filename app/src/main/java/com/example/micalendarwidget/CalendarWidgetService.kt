@@ -2,9 +2,12 @@ package com.example.micalendarwidget
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import androidx.annotation.ColorRes
+import androidx.annotation.IdRes
 import androidx.core.content.ContextCompat
 import java.time.LocalDate
 import java.time.ZoneId
@@ -37,10 +40,12 @@ private class CalendarViewsFactory(private val context: Context) :
      * 增量校验，保证绝不会显示旧数据。
      */
     override fun onDataSetChanged() {
-        val today = LocalDate.now(ZoneId.systemDefault())
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
         val cached = AgendaCache.get()
         val usable = cached != null &&
             cached.today == today &&
+            cached.zoneId == zone.id &&
             AgendaCache.ageMs() < FRESH_MS
         val snapshot = if (usable) {
             cached
@@ -63,38 +68,31 @@ private class CalendarViewsFactory(private val context: Context) :
 
         return when (row) {
             is Row.Header -> RemoteViews(context.packageName, R.layout.widget_day_header).apply {
-                setTextViewText(R.id.day_title, CalendarRepository.futureDayTitle(row.date, currentToday))
+                setTextViewText(R.id.day_title, CalendarRepository.futureDayTitle(row.date))
             }
 
             is Row.Event -> RemoteViews(context.packageName, R.layout.widget_event_row).apply {
                 val event = row.event
-                val now = System.currentTimeMillis()
-                val isToday = row.date == currentToday
-                val isOngoing = !event.allDay && isToday && event.end > event.start && now >= event.start && now < event.end
-                val isPast = !event.allDay && isToday && event.end <= now
+                val state = CalendarRepository.temporalState(event, row.date, currentToday)
 
-                val titleColor = ContextCompat.getColor(
-                    context,
-                    if (isPast) R.color.widget_past_text else R.color.widget_text
-                )
-                val startColor = ContextCompat.getColor(
-                    context,
-                    when {
-                        isOngoing -> R.color.widget_accent
-                        isPast -> R.color.widget_past_text
-                        else -> R.color.widget_time
-                    }
-                )
-                val endColor = ContextCompat.getColor(
-                    context,
-                    if (isPast) R.color.widget_past_text else R.color.widget_muted
-                )
+                val titleColorRes = if (state == EventTemporalState.PAST) {
+                    R.color.widget_past_text
+                } else {
+                    R.color.widget_text
+                }
+                val startColorRes = when (state) {
+                    EventTemporalState.ONGOING -> R.color.widget_accent
+                    EventTemporalState.PAST -> R.color.widget_past_text
+                    EventTemporalState.UPCOMING -> R.color.widget_time
+                }
+                val endColorRes = if (state == EventTemporalState.PAST) {
+                    R.color.widget_past_text
+                } else {
+                    R.color.widget_muted
+                }
 
-                setInt(R.id.event_row, "setBackgroundResource", R.drawable.widget_event_row_bg)
                 setTextViewText(R.id.event_time_start, CalendarRepository.startText(event))
-                setTextColor(R.id.event_time_start, startColor)
-                setInt(R.id.event_time_start, "setBackgroundResource", 0)
-                setViewPadding(R.id.event_time_start, 0, 0, 0, 0)
+                setTextColorResource(R.id.event_time_start, startColorRes)
 
                 val end = CalendarRepository.endText(event)
                 if (end.isBlank()) {
@@ -102,10 +100,10 @@ private class CalendarViewsFactory(private val context: Context) :
                 } else {
                     setViewVisibility(R.id.event_time_end, View.VISIBLE)
                     setTextViewText(R.id.event_time_end, end)
-                    setTextColor(R.id.event_time_end, endColor)
+                    setTextColorResource(R.id.event_time_end, endColorRes)
                 }
                 setTextViewText(R.id.event_title, event.title)
-                setTextColor(R.id.event_title, titleColor)
+                setTextColorResource(R.id.event_title, titleColorRes)
                 setInt(R.id.event_color, "setColorFilter", event.color)
                 val clickMillis = if (event.allDay) {
                     row.date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -119,6 +117,18 @@ private class CalendarViewsFactory(private val context: Context) :
             }
 
             Row.EmptyToday -> RemoteViews(context.packageName, R.layout.widget_empty_state)
+        }
+    }
+
+    /**
+     * API 31+ 下传递颜色资源 ID 而非硬编码 ARGB，让桌面切换深浅色模式时
+     * 自动按当前主题重新解析颜色，同时覆盖 ListView 复用带来的旧状态。
+     */
+    private fun RemoteViews.setTextColorResource(@IdRes viewId: Int, @ColorRes colorRes: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setColorStateList(viewId, "setTextColor", colorRes)
+        } else {
+            setTextColor(viewId, ContextCompat.getColor(context, colorRes))
         }
     }
 

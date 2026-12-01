@@ -50,8 +50,8 @@ $ADB logcat -d -v time | grep "CalendarWidget"
 正常输出示例：
 
 ```
-I/CalendarWidget(24295): refresh src=data changed=false days=3 end=2026-11-08 wide=false
-I/CalendarWidget(24295): refresh src=container changed=true days=3 end=2026-11-08 wide=false
+I/CalendarWidget(24295): refresh src=data changed=false forceList=false days=3 end=2026-11-08 wide=false
+I/CalendarWidget(24295): refresh src=container changed=true forceList=true days=3 end=2026-11-08 wide=false
 I/CalendarWidget(24295): calendar component=ComponentInfo{com.android.calendar/com.android.calendar.homepage.AllInOneActivity} (explicit)
 ```
 
@@ -61,8 +61,9 @@ I/CalendarWidget(24295): calendar component=ComponentInfo{com.android.calendar/c
 |---|---|
 | `src=data` | 只刷新列表（数据变更路径） |
 | `src=container` | 容器 + 列表（日期/时区/手动/周期路径） |
-| `changed=false` | 显示内容没变，**不会**触发桌面重绘 |
+| `changed=false` | 数据、时区与今日时间状态均未变（当 `forceList=false` 时**不会**触发桌面重绘） |
 | `changed=true` | 会调用 `notifyAppWidgetViewDataChanged` |
+| `forceList=true` | 手动刷新强制重绑列表（`ACTION_REFRESH`） |
 | `days` / `end` | 当前窗口天数与最后一天 |
 | `wide=true` | 30 天内不足 2 个有日程的天，每次都会全量重算 |
 

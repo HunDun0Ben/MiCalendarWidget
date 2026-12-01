@@ -11,27 +11,25 @@ android {
         versionName = "1.0"
     }
     signingConfigs {
-        create("debugConfig") {
+        getByName("debug") {
             val localKeystore = file("${rootDir}/debug.keystore")
-            storeFile = if (localKeystore.exists()) {
-                localKeystore
-            } else {
-                file("${System.getProperty("user.home")}/.android/debug.keystore")
+            if (localKeystore.exists()) {
+                storeFile = localKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
             }
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
         }
     }
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("debugConfig")
+            signingConfig = signingConfigs.getByName("debug")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("debugConfig")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -42,4 +40,4 @@ android {
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
-dependencies { implementation("androidx.core:core-ktx:1.15.0"); implementation("androidx.appcompat:appcompat:1.7.0") }
+dependencies { implementation("androidx.core:core-ktx:1.15.0") }
