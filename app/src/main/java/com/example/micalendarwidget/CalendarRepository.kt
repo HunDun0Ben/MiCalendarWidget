@@ -12,6 +12,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 data class CalendarEvent(
@@ -61,6 +62,13 @@ object CalendarRepository {
 
     fun dayTitle(date: LocalDate): String =
         date.format(dateFormat) + " " + date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.CHINA)
+
+    fun futureDayTitle(date: LocalDate, today: LocalDate): String =
+        when (ChronoUnit.DAYS.between(today, date)) {
+            1L -> "明天 · ${dayTitle(date)}"
+            2L -> "后天 · ${dayTitle(date)}"
+            else -> dayTitle(date)
+        }
 
     fun startText(event: CalendarEvent): String =
         if (event.allDay) "全天"

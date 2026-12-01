@@ -25,6 +25,9 @@ private class CalendarViewsFactory(private val context: Context) :
     @Volatile
     private var rows: List<Row> = emptyList()
 
+    @Volatile
+    private var currentToday: LocalDate = LocalDate.now(ZoneId.systemDefault())
+
     override fun onCreate() = Unit
 
     /**
@@ -43,6 +46,7 @@ private class CalendarViewsFactory(private val context: Context) :
         } else {
             CalendarRepository.refreshSnapshot(context, cached).also { AgendaCache.put(it) }
         }
+        currentToday = today
         rows = buildRows(snapshot)
     }
 
@@ -58,7 +62,7 @@ private class CalendarViewsFactory(private val context: Context) :
 
         return when (row) {
             is Row.Header -> RemoteViews(context.packageName, R.layout.widget_day_header).apply {
-                setTextViewText(R.id.day_title, CalendarRepository.dayTitle(row.date))
+                setTextViewText(R.id.day_title, CalendarRepository.futureDayTitle(row.date, currentToday))
             }
 
             is Row.Event -> RemoteViews(context.packageName, R.layout.widget_event_row).apply {
