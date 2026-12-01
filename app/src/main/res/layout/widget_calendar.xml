@@ -88,5 +88,20 @@
             android:lineSpacingExtra="4dp"
             android:textColor="@color/widget_muted"
             android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/widget_message_action"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/widget_cta_pill_bg"
+            android:paddingLeft="14dp"
+            android:paddingTop="6dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="6dp"
+            android:text="前往开启日历权限"
+            android:textColor="@color/widget_accent"
+            android:textSize="13sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

@@ -155,7 +155,7 @@ object WidgetRefresher {
             views.setRemoteAdapter(R.id.widget_list, adapter)
             views.setPendingIntentTemplate(R.id.widget_list, rowPending(context))
         } else {
-            views.setTextViewText(R.id.widget_message, "需要日历权限\n点击这里授权")
+            views.setTextViewText(R.id.widget_message, "需要读取日历权限以展示日程")
             views.setOnClickPendingIntent(
                 R.id.widget_message_box,
                 activityPending(context, REQUEST_PERMISSION, Intent(context, MainActivity::class.java))
