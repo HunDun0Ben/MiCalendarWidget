@@ -1,0 +1,5 @@
+{
+  "name": "日程小部件 · MiCalendarWidget",
+  "description": "轻量桌面日程小部件（MiCalendarWidget）实时交互预览与日程管理，还原 HyperOS 通透玻璃卡片与增量日程窗口。",
+  "requestFramePermissions": []
+}

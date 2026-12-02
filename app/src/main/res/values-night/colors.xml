@@ -11,6 +11,7 @@
     <color name="widget_add_bg">#265B8CFF</color>
     <color name="widget_past_text">#FF6B7280</color>
     <color name="widget_row_pressed">#14FFFFFF</color>
+    <color name="widget_ripple">#26FFFFFF</color>
     <color name="widget_scrollbar">#4DFFFFFF</color>
     <color name="app_bg">#FF111318</color>
     <color name="app_card_bg">#FF1B1E26</color>
