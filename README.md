@@ -16,7 +16,7 @@
 | compileSdk / targetSdk | 35 / 35 |
 | minSdk | 26（Android 8.0） |
 | 语言 | Kotlin |
-| 构建 | Gradle 8.14.1 + Java 17 |
+| 构建 | Gradle 9.3.1 Wrapper（`./gradlew`）+ Java 17 |
 | 系统日历 | `com.android.calendar` 17.10.9.0 |
 | 日历入口 | `com.android.calendar/.homepage.AllInOneActivity` |
 
@@ -26,7 +26,7 @@
 
 - 浅色 / 深色自适应半透明通透玻璃卡片（头部微提亮并配贯通细分割线，`values-night` 自动跟随系统深浅色）
 - 头部拉开日期（21sp 粗体）与星期（14sp 中灰）层级，右上角为无底色极简细线 `＋` 按钮（按压时显示轻灰反馈）
-- 按天分组：**今天**直接接在头部分割线下方；未来天用「细分割线 + 深色 16sp 日期标题」（紧凑格式 `M月d日星期X`）
+- 按天分组：**今天**直接接在头部分割线下方；未来天用「细分割线 + 主文字色 16sp 日期标题」（紧凑格式 `M月d日星期X`）
 - 今天没有日程时显示 `今天没有日程`
 - 全列严格左对齐：左侧粗体开始时间 / 中灰结束时间 + 3dp 圆角胶囊事件色竖条 + 15sp 标题，间距舒展，带圆角点击态反馈
 - 色彩克制：仅保留事件色竖条与进行中开始时间高亮，已结束事件柔和弱化，全天事件排在当天定时事件之前
@@ -118,7 +118,7 @@ EVENT_ID | 标题 | 开始 | 结束 | 颜色 | 全天
 `AgendaCache` 是进程内缓存：
 
 - 刷新时先查好数据放进缓存，桌面绑定 `CalendarWidgetService` 时直接命中；
-- 缓存超过 3 秒（`FRESH_MS`）就当不可信，绑定阶段会做一次增量校验，保证不显示旧数据；
+- 缓存超过 3 秒（`FRESH_MS`）或日期 / 时区（`today` / `zoneId`）发生变化就当不可信，绑定阶段会做一次增量校验，保证不显示旧数据；
 - 只放内存、不落盘：进程被回收时最坏情况是回到「绑定时再查」。
 
 ### 刷新日志
@@ -162,7 +162,7 @@ app/src/main/
     ├── layout/widget_calendar.xml         卡片根布局（头部 + ListView + 权限引导）
     ├── layout/widget_calendar_preview.xml 小部件选择器与首页内嵌的静态预览布局
     ├── layout/widget_event_row.xml        事件行（两行时间 + 圆角色条 + 标题）
-    ├── layout/widget_day_header.xml       天标题（分割线 + 相对日期）
+    ├── layout/widget_day_header.xml       天标题（分割线 + 紧凑日期）
     ├── layout/widget_empty_state.xml      `今天没有日程`
     ├── drawable/widget_background.xml     半透明圆角背景 + 1dp 高光边框
     ├── drawable/widget_header_bg.xml      头部微提亮顶部圆角背景
@@ -184,16 +184,23 @@ app/src/main/
 
 ## 构建与安装
 
+仓库已内置 Gradle 9.3.1 Wrapper（`./gradlew`），本地只需准备 JDK 17 与 Android SDK：
+
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/home/ben/Android/Sdk
 export GRADLE_USER_HOME=/tmp/opencode/gradle-home
 
-/opt/gradle/gradle-8.14.1/bin/gradle :app:assembleDebug --no-daemon --console=plain
+# Debug 包
+./gradlew :app:assembleDebug --no-daemon --console=plain
+$ANDROID_HOME/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
 
-cp app/build/outputs/apk/debug/app-debug.apk outputs/MiCalendarWidget-debug.apk
-/home/ben/Android/Sdk/platform-tools/adb install -r outputs/MiCalendarWidget-debug.apk
+# Release 包（开启 R8 混淆与资源压缩）
+./gradlew :app:assembleRelease --no-daemon --console=plain
+$ANDROID_HOME/platform-tools/adb install -r app/build/outputs/apk/release/app-release.apk
 ```
+
+> 签名回退：仓库根目录存在 `debug.keystore` 时优先使用它；否则自动沿用 AGP 默认的 `~/.android/debug.keystore`（不存在时自动生成）。`outputs/` 目录已加入 `.gitignore`，直接从 `app/build/outputs/apk/` 安装即可。
 
 **务必使用 `install -r` 覆盖安装，不要卸载重装。** 卸载会让 APK 路径变化，MIUI 桌面可能继续按旧路径加载资源，表现为「载入窗口小部件时出现问题」（详见 `docs/TROUBLESHOOTING.md` 第 1 条）。
 

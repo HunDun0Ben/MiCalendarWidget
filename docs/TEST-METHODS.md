@@ -7,12 +7,14 @@
 
 ## 0. 环境准备
 
+以下环境变量中的路径与设备号为示例，请按本机环境替换：
+
 ```bash
-export ADB=/home/ben/Android/Sdk/platform-tools/adb
+export ADB=${ANDROID_HOME:-/home/ben/Android/Sdk}/platform-tools/adb
 export PKG=com.example.micalendarwidget
 
 $ADB devices
-# 期望：8766dea	device
+# 期望：输出已连接设备序列号且状态为 device（例如 8766dea	device）
 ```
 
 约定：
@@ -21,19 +23,24 @@ $ADB devices
 - `$PKG` 指本应用包名 `com.example.micalendarwidget`；
 - 时间相关命令使用宿主机 GNU `date`（`date -d`），不要用 BusyBox。
 
-构建与安装：
+构建与安装（使用仓库自带 Gradle 9.3.1 Wrapper）：
 
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/home/ben/Android/Sdk
 export GRADLE_USER_HOME=/tmp/opencode/gradle-home
 
-/opt/gradle/gradle-8.14.1/bin/gradle :app:assembleDebug --no-daemon --console=plain
-cp app/build/outputs/apk/debug/app-debug.apk outputs/MiCalendarWidget-debug.apk
-$ADB install -r outputs/MiCalendarWidget-debug.apk
+# Debug 包
+./gradlew :app:assembleDebug --no-daemon --console=plain
+$ADB install -r app/build/outputs/apk/debug/app-debug.apk
+
+# Release 包（验证 R8 混淆与资源压缩）
+./gradlew :app:assembleRelease --no-daemon --console=plain
+$ADB install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 > 只允许 `install -r`。卸载重装会改变 APK 路径，可能触发桌面资源缓存问题（见 `TROUBLESHOOTING.md` 第 1 条）。
+> 仓库的 `.gitignore` 已忽略 `outputs/` 目录，不再依赖手动拷贝 `outputs/MiCalendarWidget-debug.apk`。
 
 ---
 
@@ -117,15 +124,15 @@ Broadcasting: ... cmp=com.example.micalendarwidget/.CalendarWidgetProvider
 Broadcast completed: result=0
 ```
 
-随后 1 秒内应出现 `refresh src=container ...`。
+随后 1 秒内应出现 `refresh src=container ... forceList=true ...`。
 
 > 这是自定义广播，已从公开 `<intent-filter>` 移除，**必须**带 `-n $PKG/.CalendarWidgetProvider` 显式发送；仅用于手动验证，**不能**用来证明 `PROVIDER_CHANGED` 过滤器是否生效（见 TM-6 的注意事项）。
 
 ---
 
-## TM-4 桌面重绘计数
+## TM-4 桌面容器重绘计数
 
-用于验证「窗口外修改不重绘」。
+用于辅助验证「窗口外修改不重绘」。
 
 ```bash
 $ADB logcat -c
@@ -137,11 +144,11 @@ $ADB logcat -d -v time | grep -c "updateAppWidgetInstanceLocked.*micalendarwidge
 
 | 结果 | 含义 |
 |---|---|
-| `0` | 完全没有重绘（增量判定生效） |
+| `0` | 没有重绘容器（`updateAppWidget` 未被调用） |
 | `1` | 只更新了一次容器 |
 | `>=2` | 容器被重复下发，需要检查是否有多条触发源叠加 |
 
-配合 TM-1 的 `changed=false` 一起看。
+> 注意：数据变更路径（`fullRoot=false`）本身**不会**调用 `updateAppWidget()`，因此 `updateAppWidgetInstanceLocked` 为 `0` 只能证明容器未重绘；要确认**列表也未重绑**，必须同时在 TM-1 日志中核对 `changed=false forceList=false`。
 
 ---
 
@@ -346,7 +353,9 @@ $ADB shell ps -A | grep micalendarwidget   # 期望：无输出
 ## TM-10 覆盖安装
 
 ```bash
-$ADB install -r outputs/MiCalendarWidget-debug.apk
+$ADB install -r app/build/outputs/apk/debug/app-debug.apk
+# 或验收 release 包：
+# $ADB install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 验证点：
@@ -410,19 +419,39 @@ $ADB shell input keyevent KEYCODE_SLEEP
 
 ---
 
+## TM-13 深浅色模式快速切换
+
+用于验证 TC-D10（`values-night` 配色与 API 31+ `RemoteViews.setColorStateList` 动态适配）。
+
+```bash
+# 强制切换为深色模式
+$ADB shell cmd uimode night yes
+
+# 强制切换为浅色模式
+$ADB shell cmd uimode night no
+
+# 恢复系统自动模式
+$ADB shell cmd uimode night auto
+```
+
+观测要点：切换后不重启桌面、不手动点刷新，直接观察桌面小部件头部与列表事件文字颜色是否立即同步切换，再打开 `MainActivity` 核对系统状态栏/导航栏图标配色。
+
+---
+
 ## 附：一次完整回归的最短路径
 
 ```bash
-export ADB=/home/ben/Android/Sdk/platform-tools/adb
+export ADB=${ANDROID_HOME:-/home/ben/Android/Sdk}/platform-tools/adb
 export PKG=com.example.micalendarwidget
 
-# 1) 安装
-$ADB install -r outputs/MiCalendarWidget-debug.apk
+# 1) 构建并覆盖安装
+./gradlew :app:assembleDebug --no-daemon --console=plain
+$ADB install -r app/build/outputs/apk/debug/app-debug.apk
 
 # 2) 清日志
 $ADB logcat -c
 
-# 3) 手动刷新，确认基础链路
+# 3) 手动刷新，确认基础链路（应看到 forceList=true）
 $ADB shell am broadcast -a com.example.micalendarwidget.ACTION_REFRESH -n $PKG/.CalendarWidgetProvider
 sleep 2
 $ADB logcat -d -v time | grep "CalendarWidget"
