@@ -100,30 +100,32 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
     >
       {/* Header matching widget_calendar.xml */}
       <div
-        className="flex items-center pl-5 pt-[14px] pr-[14px] pb-3"
+        className="flex items-center pl-3 pt-[10px] pr-[14px] pb-2"
         style={{ backgroundColor: 'var(--widget-header-bg)' }}
       >
-        <button
-          type="button"
-          onClick={onRefresh}
-          aria-label="刷新日程小部件"
-          className={`flex min-w-0 flex-1 items-baseline rounded-lg text-left transition-opacity focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)] ${
-            isRefreshing ? 'opacity-60' : 'hover:opacity-80'
-          }`}
-        >
-          <span
-            className="text-[21px] font-bold leading-none tracking-[-0.01em]"
-            style={{ color: 'var(--widget-text)' }}
+        <div className="flex min-w-0 flex-1 items-center justify-start">
+          <button
+            type="button"
+            onClick={onRefresh}
+            aria-label="刷新日程小部件"
+            className={`inline-flex items-baseline rounded-[10px] pl-2 pr-[10px] py-1 text-left transition-colors hover:bg-[var(--widget-row-pressed)] active:bg-[var(--widget-row-pressed)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)] ${
+              isRefreshing ? 'opacity-60' : ''
+            }`}
           >
-            {headerDateText(snapshot.today)}
-          </span>
-          <span
-            className="ml-2 text-[14px] font-normal leading-none"
-            style={{ color: 'var(--widget-muted)' }}
-          >
-            {headerWeekdayText(snapshot.today)}
-          </span>
-        </button>
+            <span
+              className="text-[21px] font-bold leading-none tracking-[-0.01em]"
+              style={{ color: 'var(--widget-text)' }}
+            >
+              {headerDateText(snapshot.today)}
+            </span>
+            <span
+              className="ml-2 text-[14px] font-normal leading-none"
+              style={{ color: 'var(--widget-muted)' }}
+            >
+              {headerWeekdayText(snapshot.today)}
+            </span>
+          </button>
+        </div>
 
         <button
           type="button"
