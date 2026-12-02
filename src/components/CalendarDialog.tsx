@@ -117,7 +117,7 @@ export const CalendarDialog: React.FC<CalendarDialogProps> = ({
             type="button"
             onClick={onClose}
             aria-label="关闭日历"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[18px] transition-colors hover:bg-[var(--widget-row-pressed)]"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[18px] transition-colors hover:bg-[var(--widget-ripple)]"
             style={{ color: 'var(--widget-muted)' }}
           >
             ×

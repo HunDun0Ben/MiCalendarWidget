@@ -10,7 +10,6 @@
     <color name="widget_add_icon">#FF262A32</color>
     <color name="widget_add_bg">#1A2F6BFF</color>
     <color name="widget_past_text">#FF9CA3AF</color>
-    <color name="widget_row_pressed">#0D000000</color>
     <color name="widget_ripple">#1C1A1D24</color>
     <color name="widget_scrollbar">#33000000</color>
     <color name="app_bg">#FFF4F6FA</color>

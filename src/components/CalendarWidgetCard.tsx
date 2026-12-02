@@ -53,7 +53,7 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
         type="button"
         onClick={() => onOpenCalendar(date)}
         aria-label={`查看日程 ${event.title}，${startText(event)}${end ? `至${end}` : ''}`}
-        className="group flex w-full items-center rounded-[10px] py-2 pr-1 text-left transition-colors hover:bg-[var(--widget-row-pressed)] active:bg-[var(--widget-row-pressed)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)]"
+        className="group flex w-full items-center rounded-[10px] px-2 py-2 text-left transition-colors hover:bg-[var(--widget-ripple)] active:bg-[var(--widget-ripple)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)]"
       >
         <div className="flex w-[46px] shrink-0 flex-col items-start leading-tight">
           <span
@@ -108,7 +108,7 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
             type="button"
             onClick={onRefresh}
             aria-label="刷新日程小部件"
-            className={`inline-flex items-baseline rounded-[10px] pl-2 pr-[10px] py-1 text-left transition-colors hover:bg-[var(--widget-row-pressed)] active:bg-[var(--widget-row-pressed)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)] ${
+            className={`inline-flex items-baseline rounded-[10px] pl-2 pr-[10px] py-1 text-left transition-colors hover:bg-[var(--widget-ripple)] active:bg-[var(--widget-ripple)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)] ${
               isRefreshing ? 'opacity-60' : ''
             }`}
           >
@@ -131,7 +131,7 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
           type="button"
           onClick={() => onOpenCalendar(snapshot.today)}
           aria-label="打开日历"
-          className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[var(--widget-row-pressed)] active:bg-[var(--widget-row-pressed)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)]"
+          className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[var(--widget-ripple)] active:bg-[var(--widget-ripple)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)]"
           style={{ color: 'var(--widget-add-icon)' }}
         >
           <svg
@@ -176,7 +176,7 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
       ) : (
         <div
           data-testid="widget-agenda-list"
-          className="widget-scroll max-h-[304px] min-h-[248px] overflow-y-auto pl-5 pt-1 pr-4 pb-3"
+          className="widget-scroll max-h-[304px] min-h-[248px] overflow-y-auto px-3 pt-1 pb-3"
         >
           {/* Today's events (no header, matching Android RemoteViewsFactory) */}
           {todayGroup && todayGroup.events.length > 0 ? (
@@ -185,7 +185,7 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
             </div>
           ) : (
             <p
-              className="py-[14px] text-[14px]"
+              className="pl-2 pr-1 py-[14px] text-[14px]"
               style={{ color: 'var(--widget-muted)' }}
             >
               今天没有日程
@@ -196,15 +196,17 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
           {futureGroups.map((group) => (
             <div key={group.date} className="pt-[10px]">
               <div
-                className="h-[1px] w-full"
+                className="ml-2 mr-1 h-[1px]"
                 style={{ backgroundColor: 'var(--widget-divider)' }}
               />
-              <h3
-                className="pt-[14px] pb-[6px] text-[16px] font-medium leading-snug"
+              <button
+                type="button"
+                onClick={() => onOpenCalendar(group.date)}
+                className="mt-[9px] mb-[1px] inline-block rounded-[10px] pl-2 pr-[10px] py-[5px] text-left text-[16px] font-medium leading-snug transition-colors hover:bg-[var(--widget-ripple)] active:bg-[var(--widget-ripple)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)]"
                 style={{ color: 'var(--widget-text)' }}
               >
                 {futureDayTitle(group.date)}
-              </h3>
+              </button>
               <div className="flex flex-col">
                 {group.events.map((event) => renderEventRow(group.date, event))}
               </div>

@@ -12,7 +12,7 @@
   --widget-add-icon: #262a32;
   --widget-add-bg: rgba(47, 107, 255, 0.1);
   --widget-past-text: #9ca3af;
-  --widget-row-pressed: rgba(0, 0, 0, 0.05);
+  --widget-ripple: rgba(26, 29, 36, 0.11);
   --widget-scrollbar: rgba(0, 0, 0, 0.2);
 
   --app-bg: #f4f6fa;
@@ -34,7 +34,7 @@
   --widget-add-icon: #e5e7eb;
   --widget-add-bg: rgba(91, 140, 255, 0.16);
   --widget-past-text: #6b7280;
-  --widget-row-pressed: rgba(255, 255, 255, 0.08);
+  --widget-ripple: rgba(255, 255, 255, 0.15);
   --widget-scrollbar: rgba(255, 255, 255, 0.3);
 
   --app-bg: #111318;
