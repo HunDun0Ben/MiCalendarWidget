@@ -1,4 +1,6 @@
+<!-- Android 应用清单文件：向系统声明权限、组件（页面/服务/广播）及小部件配置 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 权限声明：读取系统日历数据、接收开机完成广播 -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -13,11 +15,17 @@
             <category android:name="android.intent.category.APP_CALENDAR" />
         </intent>
     </queries>
+
+    <!-- 应用级配置：主题样式、桌面显示名称等 -->
     <application android:theme="@style/Theme.MiCalendarWidget" android:label="日程小部件" android:resizeableActivity="true">
+        <!-- 主页面（Activity）：MAIN + LAUNCHER 表示它作为应用图标显示在桌面并可点击启动 -->
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
+
+        <!-- 桌面小部件入口（本质是广播接收器 Receiver），接收系统和小部件的各类事件 -->
         <receiver android:name=".CalendarWidgetProvider" android:exported="true">
+            <!-- 小部件标准更新广播（如添加小部件、定时刷新） -->
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
@@ -26,21 +34,29 @@
                 <action android:name="android.intent.action.PROVIDER_CHANGED"/>
                 <data android:scheme="content" android:host="com.android.calendar"/>
             </intent-filter>
+            <!-- 系统时间、时区或跨天日期变化时触发刷新 -->
             <intent-filter>
                 <action android:name="android.intent.action.TIME_SET"/>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
                 <action android:name="android.intent.action.DATE_CHANGED"/>
             </intent-filter>
+            <!-- 指向小部件元数据配置（尺寸、默认布局、描述等） -->
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/calendar_widget_info" />
         </receiver>
+
+        <!-- 小部件列表数据服务：为桌面上的可滚动日程列表提供数据，仅限系统绑定 -->
         <service
             android:name=".CalendarWidgetService"
             android:permission="android.permission.BIND_REMOTEVIEWS"
             android:exported="false" />
+
+        <!-- 后台调度任务服务（JobScheduler）：监听日历内容变更，兜底触发小部件刷新 -->
         <service
             android:name=".CalendarJobService"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="false" />
+
+        <!-- 开机与更新广播接收器：手机重启或应用升级后，重新注册后台任务并刷新小部件 -->
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>

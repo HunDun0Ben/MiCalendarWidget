@@ -1,10 +1,6 @@
 # 日程小部件（MiCalendarWidget）
 
-一个可安装到小米手机上的桌面日程小部件。使用标准 Android API 实现：
-
-`AppWidgetProvider` + `RemoteViews` + `RemoteViewsService`，数据来自 Android `Calendar Provider`。
-
-不依赖华为 HMS / Framework，也不替换小米系统日历。
+一款面向小米手机（HyperOS）的轻量桌面日程小部件，基于标准 Android API（`AppWidgetProvider` + `RemoteViews` + `RemoteViewsService`）实现，直接读取系统 `Calendar Provider` 数据，不侵入也不替换系统日历。
 
 ---
 
