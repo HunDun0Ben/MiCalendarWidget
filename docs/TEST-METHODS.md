@@ -28,7 +28,7 @@ $ADB devices
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/home/ben/Android/Sdk
-export GRADLE_USER_HOME=/tmp/opencode/gradle-home
+export GRADLE_USER_HOME=/tmp/MiCalendarWidget/gradle-home
 
 # Debug 包
 ./gradlew :app:assembleDebug --no-daemon --console=plain
@@ -187,8 +187,8 @@ $ADB shell dumpsys jobscheduler | grep -E "START|STOP" | grep -i micalendar
 ## TM-6 广播投递观测
 
 ```bash
-$ADB shell dumpsys activity broadcasts > /tmp/opencode/broadcasts.txt
-grep -A60 "PROVIDER_CHANGED dat=content://com.android.calendar" /tmp/opencode/broadcasts.txt
+$ADB shell dumpsys activity broadcasts > /tmp/MiCalendarWidget/broadcasts.txt
+grep -A60 "PROVIDER_CHANGED dat=content://com.android.calendar" /tmp/MiCalendarWidget/broadcasts.txt
 ```
 
 看接收者列表里有没有：

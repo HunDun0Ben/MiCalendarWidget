@@ -4,7 +4,7 @@ SHELL := /bin/bash
 
 TMP_DIR          ?= /tmp/MiCalendarWidget
 GRADLE_USER_HOME ?= $(CURDIR)/.gradle-home
-GRADLE           ?= gradle
+GRADLE           ?= ./gradlew
 ADB              ?= $(if $(ANDROID_HOME),$(ANDROID_HOME)/platform-tools/adb,adb)
 
 GRADLE_ENV   := GRADLE_USER_HOME="$(GRADLE_USER_HOME)"
@@ -30,10 +30,10 @@ check-env: ## 检查构建所需的环境变量、工具及版本
 	test -n "$$java_major" && [ "$$java_major" -ge 17 ] || { echo "错误: JDK 版本为 $${java_ver:-未知}，本项目需要 JDK >= 17。"; exit 1; }
 	@test -n "$(ANDROID_HOME)" || { echo "错误: 未设置 ANDROID_HOME，请先配置环境变量。"; exit 1; }
 	@test -d "$(ANDROID_HOME)/platforms/android-35" || { echo "错误: 缺少 Android SDK Platform 35 ($(ANDROID_HOME)/platforms/android-35)。"; exit 1; }
-	@command -v "$(GRADLE)" >/dev/null 2>&1 || { echo "错误: 未找到 $(GRADLE)，请确认 Gradle 已加入 PATH 或通过 GRADLE= 指定。"; exit 1; }
-	@gradle_ver=$$("$(GRADLE)" --version 2>/dev/null | awk '/^Gradle / {print $$2; exit}'); \
+	@command -v "$(GRADLE)" >/dev/null 2>&1 || [ -x "$(GRADLE)" ] || { echo "错误: 未找到可执行的 $(GRADLE)，请确认文件存在且有执行权限，或通过 GRADLE= 指定。"; exit 1; }
+	@gradle_ver=$$($(GRADLE_ENV) "$(GRADLE)" --version --no-daemon 2>/dev/null | awk '/^Gradle / {print $$2; exit}'); \
 	gradle_major=$$(echo "$$gradle_ver" | awk -F. '{print $$1}'); \
-	[ "$$gradle_major" = "8" ] || { echo "错误: Gradle 版本为 $${gradle_ver:-未知}，本项目 (AGP 8.7.3) 需要 Gradle 8.x。"; exit 1; }
+	[ -n "$$gradle_major" ] && [ "$$gradle_major" -ge 8 ] || { echo "错误: Gradle 版本为 $${gradle_ver:-未知}，本项目需要 Gradle >= 8（推荐使用内置 ./gradlew 9.3.1）。"; exit 1; }
 
 check-adb: ## 检查 adb 是否可用
 	@command -v "$(ADB)" >/dev/null 2>&1 || { echo "错误: 未找到 $(ADB)，请确认 ANDROID_HOME 或 PATH 中包含 adb。"; exit 1; }

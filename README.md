@@ -180,12 +180,34 @@ app/src/main/
 
 ## 构建与安装
 
-仓库已内置 Gradle 9.3.1 Wrapper（`./gradlew`），本地只需准备 JDK 17 与 Android SDK：
+仓库已内置 Gradle 9.3.1 Wrapper（`./gradlew`）与常用 [Makefile](Makefile)，本地只需准备 JDK 17 与 Android SDK：
+
+### 方式一：使用 `Makefile`（推荐）
+
+设置好 `JAVA_HOME` 与 `ANDROID_HOME` 后可直接执行：
+
+```bash
+make help             # 查看所有可用目标
+make check-env        # 检查 JDK (>=17)、Android SDK 35 与 ./gradlew (>=8)
+make debug            # 构建 Debug APK 并汇总到 outputs/MiCalendarWidget-debug.apk
+make release          # 构建 Release APK（R8 混淆+资源压缩）并汇总到 outputs/MiCalendarWidget-release.apk
+make install          # 构建 Debug 并通过 adb install -r 覆盖安装
+make install-release  # 构建 Release 并通过 adb install -r 覆盖安装
+make refresh          # 发送 ACTION_REFRESH 广播手动刷新桌面小部件
+make log              # 查看 CalendarWidget 日志
+make status           # 查看小部件、JobScheduler 及包可见性状态
+make clean            # 清理 Gradle 构建产物（保留 outputs/ 成品）
+make clean-tmp        # 清理构建日志临时目录 (/tmp/MiCalendarWidget)
+```
+
+> `Makefile` 默认将构建日志写入 `/tmp/MiCalendarWidget/`，将 Gradle 缓存放在 `.gradle-home/`（已在 `.gitignore` 中忽略，系统重启不丢缓存），并将成品 APK 复制到已忽略的 `outputs/` 目录。
+
+### 方式二：直接调用 `./gradlew`
 
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/home/ben/Android/Sdk
-export GRADLE_USER_HOME=/tmp/opencode/gradle-home
+export GRADLE_USER_HOME=/tmp/MiCalendarWidget/gradle-home
 
 # Debug 包
 ./gradlew :app:assembleDebug --no-daemon --console=plain
@@ -196,7 +218,7 @@ $ANDROID_HOME/platform-tools/adb install -r app/build/outputs/apk/debug/app-debu
 $ANDROID_HOME/platform-tools/adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-> 签名回退：仓库根目录存在 `debug.keystore` 时优先使用它；否则自动沿用 AGP 默认的 `~/.android/debug.keystore`（不存在时自动生成）。`outputs/` 目录已加入 `.gitignore`，直接从 `app/build/outputs/apk/` 安装即可。
+> 签名回退：仓库根目录存在 `debug.keystore` 时优先使用它；否则自动沿用 AGP 默认的 `~/.android/debug.keystore`（不存在时自动生成）。`outputs/` 目录已加入 `.gitignore`，直接调用 `./gradlew` 时从 `app/build/outputs/apk/` 安装即可。
 
 **务必使用 `install -r` 覆盖安装，不要卸载重装。** 卸载会让 APK 路径变化，MIUI 桌面可能继续按旧路径加载资源，表现为「载入窗口小部件时出现问题」（详见 `docs/TROUBLESHOOTING.md` 第 1 条）。
 
@@ -236,3 +258,4 @@ $ANDROID_HOME/platform-tools/adb install -r app/build/outputs/apk/release/app-re
 | [`docs/TEST-METHODS.md`](docs/TEST-METHODS.md) | 测试方法：环境准备、观测命令、数据造数与清理 |
 | [`docs/ANDROID-CHEATSHEET.md`](docs/ANDROID-CHEATSHEET.md) | 面向零 Android 经验的命令速查与概念对照 |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | 本次开发踩过的坑：现象、日志、根因、解法 |
+| [`docs/issues/2026-11-05/ISSUE-00-index.md`](docs/issues/2026-11-05/ISSUE-00-index.md) | 历史问题排查与 API 调研归档（2026-11-05） |

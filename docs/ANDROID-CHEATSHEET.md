@@ -44,7 +44,7 @@
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/home/ben/Android/Sdk
-export GRADLE_USER_HOME=/tmp/opencode/gradle-home
+export GRADLE_USER_HOME=/tmp/MiCalendarWidget/gradle-home
 export ADB=$ANDROID_HOME/platform-tools/adb
 ```
 

@@ -4,27 +4,27 @@
 
 ---
 
-## 1. 临时文件：一律放 `/tmp/opencode`
+## 1. 临时文件：一律放 `/tmp/MiCalendarWidget`
 
 **这是硬性约定。**
 
-- 构建日志、临时脚本、`dumpsys` / `logcat` 抓取结果、截图、一次性试验代码，全部写到 `/tmp/opencode/`。
+- 构建日志、临时脚本、`dumpsys` / `logcat` 抓取结果、截图、一次性试验代码，全部写到 `/tmp/MiCalendarWidget/`。
 - 不要在仓库根目录或任何子目录里创建 `tmp/`、`work/`、`scratch/`、`*.log`、`*.txt`、`*.bak` 之类的临时文件。
 - 项目目录只保留源码、资源、文档与 Gradle 配置（`outputs/` 已在 `.gitignore` 中忽略，不再纳入仓库）。
 - 原因：仓库已经纳入 git，临时文件很容易被误提交，也会让 `git status` 变脏。
 
 ```bash
-mkdir -p /tmp/opencode
+mkdir -p /tmp/MiCalendarWidget
 
 # 构建日志
-./gradlew :app:assembleDebug ... > /tmp/opencode/build.log 2>&1
+./gradlew :app:assembleDebug ... > /tmp/MiCalendarWidget/build.log 2>&1
 
 # 抓取系统状态
-adb shell dumpsys appwidget > /tmp/opencode/appwidget.txt
-adb logcat -d -v time > /tmp/opencode/logcat.txt
+adb shell dumpsys appwidget > /tmp/MiCalendarWidget/appwidget.txt
+adb logcat -d -v time > /tmp/MiCalendarWidget/logcat.txt
 
 # 临时脚本
-/tmp/opencode/probe.sh
+/tmp/MiCalendarWidget/probe.sh
 ```
 
 需要长期保留的内容，放进 `docs/`，不要留在 `/tmp`。
@@ -55,7 +55,7 @@ AppWidgetProvider + RemoteViews + RemoteViewsService
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/home/ben/Android/Sdk
-export GRADLE_USER_HOME=/tmp/opencode/gradle-home
+export GRADLE_USER_HOME=/tmp/MiCalendarWidget/gradle-home
 export ADB=$ANDROID_HOME/platform-tools/adb
 
 # Debug 包
