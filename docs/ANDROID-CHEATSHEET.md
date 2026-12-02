@@ -39,35 +39,44 @@
 
 ### 2.1 环境变量
 
+以下为 Linux 宿主机示例（请按本机 JDK 17 与 Android SDK 实际路径替换）：
+
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/home/ben/Android/Sdk
 export GRADLE_USER_HOME=/tmp/opencode/gradle-home
-export ADB=/home/ben/Android/Sdk/platform-tools/adb
+export ADB=$ANDROID_HOME/platform-tools/adb
 ```
 
 | 变量 | 作用 | 为什么这么设 |
 |---|---|---|
 | `JAVA_HOME` | 指定 JDK | AGP 8.x 需要 JDK 17 |
 | `ANDROID_HOME` | 指定 Android SDK | Gradle 找不到 SDK 时会报 `SDK location not found` |
-| `GRADLE_USER_HOME` | Gradle 缓存目录 | 放到 `/tmp`，不污染 `~/.gradle` |
+| `GRADLE_USER_HOME` | Gradle 缓存目录 | 可选，放到 `/tmp` 避免污染 `~/.gradle` |
 | `ADB` | 方便调用 | 避免每次写全路径 |
 
-`local.properties` 里也应该有：
+本地 `local.properties`（已被 `.gitignore` 忽略）中也可指定 SDK 路径：
 
 ```properties
-sdk.dir=/home/ben/Android/Sdk
+sdk.dir=/你的/Android/Sdk路径
 ```
 
 ### 2.2 构建
 
+项目已自带 Gradle Wrapper（`gradlew`，对应 `gradle/wrapper/gradle-wrapper.properties` 中的 **Gradle 9.3.1**），无需本机单独安装 Gradle：
+
 ```bash
-/opt/gradle/gradle-8.14.1/bin/gradle :app:assembleDebug --no-daemon --console=plain
+# Debug 包（开发调试）
+./gradlew :app:assembleDebug --no-daemon --console=plain
+
+# Release 包（开启 R8 混淆与资源压缩）
+./gradlew :app:assembleRelease --no-daemon --console=plain
 ```
 
 | 参数 | 作用 |
 |---|---|
-| `:app:assembleDebug` | 只构建 app 模块的 debug 变体 |
+| `:app:assembleDebug` | 构建 app 模块的 debug 变体 |
+| `:app:assembleRelease` | 构建 app 模块的 release 变体（开启 `isMinifyEnabled` / `isShrinkResources`） |
 | `--no-daemon` | 不常驻守护进程（CI / 脚本里更稳） |
 | `--console=plain` | 日志不打进度条，方便 grep |
 
@@ -75,16 +84,17 @@ sdk.dir=/home/ben/Android/Sdk
 
 ```
 app/build/outputs/apk/debug/app-debug.apk
+app/build/outputs/apk/release/app-release.apk
 ```
 
 常用变体：
 
 ```bash
 # 只看编译错误
-... :app:compileDebugKotlin 2>&1 | grep -E "^e:"
+./gradlew :app:compileDebugKotlin --no-daemon --console=plain 2>&1 | grep -E "^e:"
 
 # 清理重建
-... clean :app:assembleDebug
+./gradlew clean :app:assembleDebug --no-daemon --console=plain
 ```
 
 ### 2.3 设备与安装
@@ -180,8 +190,13 @@ $ADB shell dumpsys package $PKG | grep -A8 "^Queries:"
 $ADB shell content query --uri content://com.android.calendar/events \
   --projection _id:title:dtstart:dtend:allDay
 
-# 桌面重绘次数
+# 桌面容器重绘次数（仅统计 updateAppWidget，列表重绑需看 logcat 的 changed/forceList）
 $ADB logcat -d -v time | grep -c "updateAppWidgetInstanceLocked.*micalendarwidget"
+
+# 快速切换系统深色 / 浅色模式（验证 values-night 与 RemoteViews.setColorStateList）
+$ADB shell cmd uimode night yes   # 切深色
+$ADB shell cmd uimode night no    # 切浅色
+$ADB shell cmd uimode night auto  # 恢复自动
 ```
 
 ---
@@ -191,7 +206,7 @@ $ADB logcat -d -v time | grep -c "updateAppWidgetInstanceLocked.*micalendarwidge
 ### 3.1 logcat 一行
 
 ```
-11-04 06:42:04.228 I/CalendarWidget(24295): refresh src=data changed=false ...
+11-04 06:42:04.228 I/CalendarWidget(24295): refresh src=data changed=false forceList=false ...
  │        │         │       │        │         │
  │        │         │       │        │         └─ 消息
  │        │         │       │        └─ 进程 pid
@@ -259,7 +274,7 @@ SKIPPED terminal-enq +13ms (10) #10: (manifest)
 
 | 术语 | 说明 |
 |---|---|
-| debug / release 变体 | 本项目只构建 debug；debug 用自动生成的签名，可直接安装 |
+| debug / release 变体 | `debug` 用于开发调试，`release` 开启 `isMinifyEnabled`（R8 混淆）与 `isShrinkResources`（资源压缩）；两者均使用 `debug` 签名配置（根目录存在 `debug.keystore` 时优先使用，否则自动回退到 AGP 默认生成的 `~/.android/debug.keystore`），可直接覆盖安装 |
 | `R.id.xxx` | 资源 id，编译期生成，运行时是一个 int |
 | `resource id` 冲突 | 覆盖安装时资源 id 可能变化；桌面缓存旧 id 会 `Resources$NotFoundException` |
 | `exported` | 组件是否允许其它应用调用；Android 12+ 必须显式声明 |

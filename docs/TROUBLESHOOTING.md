@@ -21,6 +21,8 @@
 15. 移除全部小部件后 JobScheduler 仍残留唤醒
 16. 列表文字硬编码 ARGB 导致深浅色切换后颜色冻住
 17. 日历数据未变时，今日日程「进行中 / 已结束」状态不更新
+18. 自定义签名配置无法自动生成 Keystore 与跨机覆盖安装签名冲突
+19. `MainActivity` 权限回调重复重建视图与 `WindowInsets` 漏派发
 
 ---
 
@@ -215,7 +217,7 @@ W/CalendarWidget: java.lang.IllegalArgumentException:
   Can't call addTriggerContentUri() on a persisted job
     at android.app.job.JobInfo.enforceValidity(JobInfo.java:2401)
     at android.app.job.JobInfo$Builder.build(JobInfo.java:2303)
-    at com.example.micalendarwidget.WidgetJob.schedule(WidgetJob.kt:35)
+    at com.example.micalendarwidget.WidgetJob.schedule(WidgetJob.kt:35) # 历史行号，当前 .build() 位于 WidgetJob.kt:50
 ```
 
 ### 根因
@@ -255,19 +257,24 @@ AOSP 明确规定：`addTriggerContentUri()` 与 `setPersisted(true)` 互斥。
 
 ### 解法
 
-每次执行完立即重新注册：
+每次执行完先校验是否仍有活跃小部件，再通过 `WidgetJob.scheduleIfNeeded()` 重新注册（无小部件时自动取消，避免第 15 条的残留唤醒问题）：
 
 ```kotlin
 override fun onStartJob(params: JobParameters): Boolean {
+    if (!WidgetJob.hasWidgets(applicationContext)) {
+        WidgetJob.cancel(applicationContext)
+        jobFinished(params, false)
+        return false
+    }
     WidgetRefresher.request(applicationContext, fullRoot = false) {
         jobFinished(params, false)
-        WidgetJob.schedule(applicationContext)   // 关键：重新注册
+        WidgetJob.scheduleIfNeeded(applicationContext)   // 关键：按需重新注册
     }
     return true
 }
 ```
 
-`onStopJob` 里也补一次，防止任务被中途取消后永久丢失。
+`onStopJob` 里也补一次 `WidgetJob.scheduleIfNeeded(applicationContext)`，防止任务被中途取消后永久丢失。
 
 ### 预防
 
@@ -419,7 +426,7 @@ reason: skipped by policy at enqueue:
 ### 解法
 
 - 验证过滤器：看 `dumpsys activity broadcasts` 里**真实** Provider 广播的接收者列表
-- 只想触发一次刷新：用自定义广播
+- 只想触发一次刷新：用自定义广播（`ACTION_REFRESH` 已从 `AndroidManifest.xml` 的公开 `<intent-filter>` 移除，必须带 `-n` 显式指定组件）
 
   ```bash
   adb shell am broadcast -a com.example.micalendarwidget.ACTION_REFRESH \
@@ -449,14 +456,17 @@ adb shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE
 
 ### 解法
 
-用应用自定义的 `ACTION_REFRESH` 走同一条刷新路径：
+用应用自定义的 `ACTION_REFRESH`（须带 `-n` 显式指定组件）触发刷新：
 
 ```bash
 adb shell am broadcast -a com.example.micalendarwidget.ACTION_REFRESH \
   -n com.example.micalendarwidget/.CalendarWidgetProvider
 ```
 
-`CalendarWidgetProvider.onReceive` 对它的处理和 `APPWIDGET_UPDATE` 一致（`fullRoot=true`）。
+两者在 `CalendarWidgetProvider` 中的区别：
+
+- `APPWIDGET_UPDATE`（`onUpdate()`）：调用 `WidgetRefresher.request(context, fullRoot = true)`（`forceList = false`），仅在数据指纹、`zoneId` 或 `temporalSignature` 变化时才重绑列表；
+- `ACTION_REFRESH`：调用 `WidgetRefresher.request(context, fullRoot = true, forceList = true)`，在刷新容器的同时**必定重绑列表**，适合手动刷新与调试验证。
 
 ### 预防
 
@@ -488,8 +498,8 @@ JOB #.../3233 ...
 
 不强行绕过。依赖绑定阶段的兜底：
 
-`CalendarWidgetService.onDataSetChanged()` 会检查缓存新鲜度（3 秒），
-缓存过期就现场做一次增量校验，保证回到桌面时数据正确。
+`CalendarWidgetService.onDataSetChanged()` 会校验缓存日期（`cached.today == today`）、时区（`cached.zoneId == zone.id`）以及新鲜度（3 秒），
+任一不满足就现场做一次增量校验，保证回到桌面时数据正确。
 
 ### 预防
 
@@ -516,10 +526,10 @@ JOB #.../3233 ...
 | 措施 | 效果 |
 |---|---|
 | 数据变更只 `notifyAppWidgetViewDataChanged`，不动容器 | 省掉一次 RemoteViews inflate |
-| 增量指纹比对，不变就不 notify | 窗口外修改 0 次重绘 |
+| 数据指纹 + 时区 + 今日时间状态均未变且非 `forceList` 时不 notify | 窗口外修改 0 次重绘 |
 | 只查 `[today, windowEnd]` | 通常几天，而不是 30 天 |
 | 单线程队列 + 40ms 合并 | 一次编辑只跑一轮 |
-| 广播时预取数据进 `AgendaCache` | 桌面绑定时不再现场查询 |
+| 广播时预取数据进 `AgendaCache`（绑定时校验日期/时区/3 秒新鲜度） | 桌面绑定时直接命中缓存 |
 | `hasStableIds = true` | 重绑不跳滚动位置 |
 
 实测：
@@ -623,3 +633,50 @@ Android `CalendarContract.Instances` 规范中，全天事件（`ALL_DAY = 1`）
 ### 预防
 
 凡是在 `getViewAt()` 里依赖「当前时间 / 当前时区」计算展示状态的字段，都要纳入快照变更判定，避免被数据级增量缓存误跳过。
+
+---
+
+## 18. 自定义签名配置无法自动生成 Keystore 与跨机覆盖安装签名冲突
+
+### 现象
+
+1. 在全新电脑上首次运行 `./gradlew :app:assembleDebug` 报错找不到 `~/.android/debug.keystore`；
+2. 用不同环境（例如云端容器与本机 PC）打出的 APK 覆盖安装到手机时，提示安装包无法解析或 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。
+
+### 根因
+
+1. 曾在 `app/build.gradle.kts` 中新建自定义 `signingConfigs.create("debugConfig")` 并手动指向 `~/.android/debug.keystore`；与 AGP 内置 `debug` 签名配置不同，自定义 `signingConfig` 不会自动创建缺失的 keystore；
+2. 不同机器自动生成的 `debug.keystore` 证书指纹不同，Android 禁止不同签名的 APK 直接覆盖安装。
+
+### 解法
+
+1. 改为仅在仓库根目录存在 `debug.keystore` 时覆写 AGP 内置的 `signingConfigs.getByName("debug")`，否则完全交由 AGP 使用默认的 `~/.android/debug.keystore`（缺失时自动生成）；
+2. 日常开发统一在本机固定使用同一份 keystore 构建并 `adb install -r`；若确需更换签名，先删除桌面小部件再卸载重装（见第 1 条）。
+
+### 预防
+
+不要用自定义 `signingConfig` 硬编码指向 `~/.android/debug.keystore`；需要复用默认调试签名时直接配置内置的 `debug` signingConfig。
+
+---
+
+## 19. `MainActivity` 权限回调重复重建视图与 `WindowInsets` 漏派发
+
+### 现象
+
+1. 权限弹窗关闭瞬间 `MainActivity` 连续执行两次 `setContentView()`，页面闪烁且每次切回应用都会丢失滚动位置；
+2. 二次 `setContentView()` 动态创建的根视图上绑定 `setOnApplyWindowInsetsListener` 后，部分系统下未再次派发 insets，导致标题贴近或被状态栏遮挡。
+
+### 根因
+
+1. `onRequestPermissionsResult()` 主动调用了 `show()`，紧接着系统立刻回调 `onResume()` 又调用了一次 `show()`；
+2. 动态替换视图后未调用 `ViewCompat.requestApplyInsets(root)` 主动请求派发当前窗口 Insets。
+
+### 解法
+
+1. 在 `MainActivity` 中记录已渲染权限态 `renderedGranted`，`show(granted)` 在状态未变时直接返回，保留滚动位置；
+2. 移除 `onRequestPermissionsResult()` 里的 `show()` 调用，交由随后的 `onResume()` 统一刷新；当从系统设置页更改权限返回时，`onResume()` 检测到权限变化也会同步触发 `ACTION_REFRESH`；
+3. 在 `setContentView(scroll)` 后立即调用 `ViewCompat.requestApplyInsets(root)`。
+
+### 预防
+
+不要在 `onRequestPermissionsResult()` 与 `onResume()` 同时无条件重建整棵视图树；每次动态创建并挂载依赖 Insets 的根视图后都应显式触发 `requestApplyInsets`。
