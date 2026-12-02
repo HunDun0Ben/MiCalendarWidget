@@ -125,7 +125,7 @@ class MainActivity : Activity() {
 
         card.addView(TextView(this).apply {
             text = if (granted) {
-                "点击小部件顶部日期可立即刷新，点击右上角 ＋ 可直接打开系统日历。"
+                "点击小部件日期可跳转对应日历，点击日程可打开详情，点击右上角 ＋ 可新建日程。"
             } else {
                 "仅申请只读日历权限，不会修改或上传你的日程数据。"
             }

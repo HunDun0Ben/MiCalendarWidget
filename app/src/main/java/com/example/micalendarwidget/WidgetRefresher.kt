@@ -22,7 +22,7 @@ object WidgetRefresher {
     private const val TAG = "CalendarWidget"
     private const val REQUEST_ADD = 301
     private const val REQUEST_PERMISSION = 302
-    private const val REQUEST_REFRESH = 303
+    private const val REQUEST_TODAY = 303
     private const val REQUEST_ROW = 304
 
     /** 合并同一批广播用的窗口，只有几十毫秒，用户感知不到。 */
@@ -148,14 +148,17 @@ object WidgetRefresher {
     private fun updateContainer(context: Context, manager: AppWidgetManager, id: Int) {
         val views = RemoteViews(context.packageName, R.layout.widget_calendar)
         val todayDate = today()
+        val todayStartMillis = todayDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         views.setTextViewText(R.id.widget_date, CalendarRepository.headerDateText(todayDate))
         views.setTextViewText(R.id.widget_weekday, CalendarRepository.headerWeekdayText(todayDate))
         views.setOnClickPendingIntent(
             R.id.widget_add,
-            activityPending(context, REQUEST_ADD, CalendarLauncher.homeIntent(context))
+            activityPending(context, REQUEST_ADD, CalendarLauncher.insertEventIntent(context))
         )
-        // 点击顶部日期区域立即刷新
-        views.setOnClickPendingIntent(R.id.widget_header, refreshPending(context))
+        views.setOnClickPendingIntent(
+            R.id.widget_today_chip,
+            activityPending(context, REQUEST_TODAY, CalendarLauncher.todayIntent(context, todayStartMillis))
+        )
 
         val granted = CalendarRepository.hasPermission(context)
         views.setViewVisibility(R.id.widget_message_box, if (granted) View.GONE else View.VISIBLE)
@@ -181,19 +184,8 @@ object WidgetRefresher {
 
     private fun today(): LocalDate = LocalDate.now(ZoneId.systemDefault())
 
-    private fun refreshPending(context: Context): PendingIntent {
-        val intent = Intent(context, CalendarWidgetProvider::class.java)
-            .setAction(CalendarWidgetProvider.ACTION_REFRESH)
-        return PendingIntent.getBroadcast(
-            context,
-            REQUEST_REFRESH,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
     private fun rowPending(context: Context): PendingIntent =
-        activityPending(context, REQUEST_ROW, CalendarLauncher.dayBaseIntent(context), mutable = true)
+        activityPending(context, REQUEST_ROW, CalendarLauncher.listTemplateIntent(context), mutable = true)
 
     private fun activityPending(
         context: Context,

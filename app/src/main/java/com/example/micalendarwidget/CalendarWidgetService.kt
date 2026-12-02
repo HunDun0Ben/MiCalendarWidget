@@ -69,6 +69,11 @@ private class CalendarViewsFactory(private val context: Context) :
         return when (row) {
             is Row.Header -> RemoteViews(context.packageName, R.layout.widget_day_header).apply {
                 setTextViewText(R.id.day_title, CalendarRepository.futureDayTitle(row.date))
+                val dayStartMillis = row.date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                setOnClickFillInIntent(
+                    R.id.day_title,
+                    CalendarLauncher.dayFillInIntent(dayStartMillis)
+                )
             }
 
             is Row.Event -> RemoteViews(context.packageName, R.layout.widget_event_row).apply {
@@ -112,7 +117,7 @@ private class CalendarViewsFactory(private val context: Context) :
                 }
                 setOnClickFillInIntent(
                     R.id.event_row,
-                    Intent().setData(CalendarLauncher.dayUri(clickMillis))
+                    CalendarLauncher.eventFillInIntent(context, event, clickMillis)
                 )
             }
 

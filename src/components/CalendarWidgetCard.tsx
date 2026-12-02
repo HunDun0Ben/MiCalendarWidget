@@ -15,9 +15,9 @@ interface CalendarWidgetCardProps {
   snapshot: AgendaSnapshot;
   now: Date;
   hasPermission: boolean;
-  isRefreshing: boolean;
-  onRefresh: () => void;
   onOpenCalendar: (date?: string) => void;
+  onInsertEvent: (date?: string) => void;
+  onOpenEvent: (date: string, event: CalendarEvent) => void;
   onRequestPermission: () => void;
 }
 
@@ -25,9 +25,9 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
   snapshot,
   now,
   hasPermission,
-  isRefreshing,
-  onRefresh,
   onOpenCalendar,
+  onInsertEvent,
+  onOpenEvent,
   onRequestPermission,
 }) => {
   const todayGroup = snapshot.days[0];
@@ -51,7 +51,7 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
       <button
         key={`${date}-${event.id}`}
         type="button"
-        onClick={() => onOpenCalendar(date)}
+        onClick={() => onOpenEvent(date, event)}
         aria-label={`查看日程 ${event.title}，${startText(event)}${end ? `至${end}` : ''}`}
         className="group flex w-full items-center rounded-[10px] px-2 py-2 text-left transition-colors hover:bg-[var(--widget-ripple)] active:bg-[var(--widget-ripple)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)]"
       >
@@ -106,11 +106,9 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
         <div className="flex min-w-0 flex-1 items-center justify-start">
           <button
             type="button"
-            onClick={onRefresh}
-            aria-label="刷新日程小部件"
-            className={`inline-flex items-baseline rounded-[10px] pl-2 pr-[10px] py-1 text-left transition-colors hover:bg-[var(--widget-ripple)] active:bg-[var(--widget-ripple)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)] ${
-              isRefreshing ? 'opacity-60' : ''
-            }`}
+            onClick={() => onOpenCalendar(snapshot.today)}
+            aria-label="打开今天日历"
+            className="inline-flex items-baseline rounded-[10px] pl-2 pr-[10px] py-1 text-left transition-colors hover:bg-[var(--widget-ripple)] active:bg-[var(--widget-ripple)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)]"
           >
             <span
               className="text-[21px] font-bold leading-none tracking-[-0.01em]"
@@ -129,8 +127,8 @@ export const CalendarWidgetCard: React.FC<CalendarWidgetCardProps> = ({
 
         <button
           type="button"
-          onClick={() => onOpenCalendar(snapshot.today)}
-          aria-label="打开日历"
+          onClick={() => onInsertEvent(snapshot.today)}
+          aria-label="新建日程"
           className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[var(--widget-ripple)] active:bg-[var(--widget-ripple)] focus-visible:outline-2 focus-visible:outline-[var(--widget-accent)]"
           style={{ color: 'var(--widget-add-icon)' }}
         >

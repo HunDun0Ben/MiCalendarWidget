@@ -36,10 +36,11 @@ export const App: React.FC = () => {
     }
   });
   const [now, setNow] = useState<Date>(() => new Date());
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarDate, setCalendarDate] = useState<string>(() => formatLocalDate(new Date()));
+  const [calendarFocusInsert, setCalendarFocusInsert] = useState(false);
+  const [highlightedEventId, setHighlightedEventId] = useState<number | null>(null);
 
   const previousSnapshotRef = useRef<AgendaSnapshot | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -100,13 +101,27 @@ export const App: React.FC = () => {
       true
     );
     previousSnapshotRef.current = result.snapshot;
-    setIsRefreshing(true);
-    window.setTimeout(() => setIsRefreshing(false), 260);
     showToast('已请求刷新');
   };
 
   const handleOpenCalendar = (date?: string) => {
     setCalendarDate(date || today);
+    setCalendarFocusInsert(false);
+    setHighlightedEventId(null);
+    setCalendarOpen(true);
+  };
+
+  const handleInsertEvent = (date?: string) => {
+    setCalendarDate(date || today);
+    setCalendarFocusInsert(true);
+    setHighlightedEventId(null);
+    setCalendarOpen(true);
+  };
+
+  const handleOpenEvent = (date: string, event: CalendarEvent) => {
+    setCalendarDate(date);
+    setCalendarFocusInsert(false);
+    setHighlightedEventId(event.id);
     setCalendarOpen(true);
   };
 
@@ -137,9 +152,9 @@ export const App: React.FC = () => {
             snapshot={snapshot}
             now={now}
             hasPermission={hasPermission}
-            isRefreshing={isRefreshing}
-            onRefresh={handleManualRefresh}
             onOpenCalendar={handleOpenCalendar}
+            onInsertEvent={handleInsertEvent}
+            onOpenEvent={handleOpenEvent}
             onRequestPermission={() => {
               setHasPermission(true);
               showToast('已开启日历权限');
@@ -169,6 +184,8 @@ export const App: React.FC = () => {
       <CalendarDialog
         open={calendarOpen}
         initialDate={calendarDate}
+        focusInsert={calendarFocusInsert}
+        highlightedEventId={highlightedEventId}
         events={events}
         onClose={() => setCalendarOpen(false)}
         onAddEvent={handleAddEvent}

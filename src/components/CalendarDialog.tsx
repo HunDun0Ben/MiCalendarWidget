@@ -10,6 +10,8 @@ import { EVENT_COLORS } from '../utils/seedEvents';
 interface CalendarDialogProps {
   open: boolean;
   initialDate: string;
+  focusInsert?: boolean;
+  highlightedEventId?: number | null;
   events: CalendarEvent[];
   onClose: () => void;
   onAddEvent: (event: Omit<CalendarEvent, 'id'>) => void;
@@ -19,6 +21,8 @@ interface CalendarDialogProps {
 export const CalendarDialog: React.FC<CalendarDialogProps> = ({
   open,
   initialDate,
+  focusInsert = false,
+  highlightedEventId = null,
   events,
   onClose,
   onAddEvent,
@@ -31,13 +35,17 @@ export const CalendarDialog: React.FC<CalendarDialogProps> = ({
   const [endTime, setEndTime] = useState('11:00');
   const [color, setColor] = useState(EVENT_COLORS[0].hex);
   const [error, setError] = useState('');
+  const titleInputRef = React.useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (open) {
       setSelectedDate(initialDate);
       setError('');
+      if (focusInsert) {
+        window.setTimeout(() => titleInputRef.current?.focus(), 0);
+      }
     }
-  }, [open, initialDate]);
+  }, [open, initialDate, focusInsert]);
 
   useEffect(() => {
     if (!open) return;
@@ -172,13 +180,14 @@ export const CalendarDialog: React.FC<CalendarDialogProps> = ({
               <ul className="flex flex-col gap-2">
                 {dayEvents.map((ev) => {
                   const end = endText(ev);
+                  const isHighlighted = ev.id === highlightedEventId;
                   return (
                     <li
                       key={ev.id}
                       className="flex items-center justify-between gap-3 rounded-[12px] border px-3 py-2.5"
                       style={{
                         backgroundColor: 'var(--app-bg)',
-                        borderColor: 'var(--app-card-border)',
+                        borderColor: isHighlighted ? 'var(--widget-accent)' : 'var(--app-card-border)',
                       }}
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -233,6 +242,7 @@ export const CalendarDialog: React.FC<CalendarDialogProps> = ({
                 标题
               </label>
               <input
+                ref={titleInputRef}
                 id="event-title-input"
                 type="text"
                 value={title}

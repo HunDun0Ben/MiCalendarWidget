@@ -73,7 +73,7 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
           style={{ color: 'var(--widget-muted)' }}
         >
           {hasPermission
-            ? '点击小部件顶部日期可立即刷新，点击右上角 ＋ 可直接打开日历并管理日程。'
+            ? '点击小部件日期可跳转对应日历，点击日程可打开详情，点击右上角 ＋ 可新建日程。'
             : '仅申请只读日历权限，不会修改或上传你的日程数据。'}
         </p>
 
