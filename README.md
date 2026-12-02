@@ -20,16 +20,18 @@
 
 ## 功能
 
-- 浅色 / 深色自适应半透明通透玻璃卡片（头部微提亮并配贯通细分割线，`values-night` 自动跟随系统深浅色）
-- 头部拉开日期（21sp 粗体）与星期（14sp 中灰）层级，右上角为无底色极简细线 `＋` 按钮（按压时显示轻灰反馈）
-- 按天分组：**今天**直接接在头部分割线下方；未来天用「细分割线 + 主文字色 16sp 日期标题」（紧凑格式 `M月d日星期X`）
+- 浅色 / 深色自适应半透明通透玻璃卡片（头部微提亮并配贯通细分割线，`values-night` 自动跟随系统深浅色），根节点使用 `@android:id/background` 适配 Android 12+ 桌面启动过渡动画
+- 头部拉开日期（21sp 粗体）与星期（14sp 中灰）层级，右上角为无底色极简细线 `＋` 按钮（按压时显示圆形有界水波纹反馈）
+- 按天分组：**今天**直接接在头部分割线下方；未来天用「细分割线 + 主文字色 16sp 日期标题」（紧凑格式 `M月d日星期X`），日期胶囊带局部有界圆角水波纹
 - 今天没有日程时显示 `今天没有日程`
-- 全列严格左对齐：左侧粗体开始时间 / 中灰结束时间 + 3dp 圆角胶囊事件色竖条 + 15sp 标题，间距舒展，带圆角点击态反馈
+- 全列严格左对齐：左侧粗体开始时间 / 中灰结束时间 + 3dp 圆角胶囊事件色竖条 + 15sp 标题，间距舒展；整行作为统一单张可点击卡片（不拆分左右区域），带 10dp 圆角有界水波纹反馈
 - 色彩克制：仅保留事件色竖条与进行中开始时间高亮，已结束事件柔和弱化，全天事件排在当天定时事件之前
 - 内容超出卡片高度时可滚动，右侧 3dp 主题化滚动条平时自动淡出、滑动时显示
-- `＋` 直接打开澎湃 OS 日历首页，不出现「笔记 / Google」选择框
-- 点击事件行打开日历并定位到该事件当天
-- 点击顶部日期区域立即刷新
+- 点击左上角今日日期胶囊直接打开系统日历「今天」视图；点击未来天日期胶囊跳转到对应日期视图
+- 点击右上角 `＋` 直接打开系统日历新建日程页（`ACTION_INSERT`，若当前日历应用不支持单义直达则安全回退到日历首页），不出现「笔记 / Google」选择框
+- 点击事件行打开该日程详情页并附带本次实例的起止时间（若当前日历应用不支持单义直达则回退到该事件对应的时间/日期视图）
+- 分割线、日期右侧空白区域与 `今天没有日程` 不可点击且无按压高亮（`listSelector="@android:color/transparent"`）
+- 手动刷新保留在应用首页（`MainActivity`）「刷新小部件」按钮与内部 `ACTION_REFRESH` 广播中（不再通过点击小部件顶部日期触发）
 - 日历数据变更后自动刷新（后台，无需回到桌面）；移除最后一个小部件时自动取消后台监听任务
 - 适配 Android 12+ 小部件选择器静态预览（`4×3`）及应用首页实时预览卡片与深浅色系统栏
 
@@ -95,7 +97,7 @@ WidgetRefresher（单线程队列，40ms 合并窗口）
   │
   └─ fullRoot=true：容器 + 数据
        ├─ 全量重建快照
-       ├─ updateAppWidget（日期、加号、adapter 指令）
+       ├─ updateAppWidget（今日跳转胶囊、＋ 新建入口、adapter 与列表路由模板）
        └─ 数据/时区/今日时间状态变化，或手动刷新（forceList=true）时 notifyAppWidgetViewDataChanged
 ```
 
@@ -149,24 +151,25 @@ app/src/main/
 │   ├── CalendarWidgetService.kt           ListView 的 RemoteViewsFactory，负责行渲染
 │   ├── CalendarRepository.kt              数据窗口、增量比对、Calendar Provider 查询
 │   ├── AgendaCache.kt                     进程内快照缓存（含 3 秒新鲜度）
-│   ├── CalendarLauncher.kt                日历组件解析与日期 Uri
+│   ├── CalendarLauncher.kt                日历组件解析、新建/详情路由与安全回退
 │   ├── WidgetJob.kt                       JobScheduler 注册（内容变化触发）
 │   ├── CalendarJobService.kt              内容变化时被系统拉起
 │   ├── BootReceiver.kt                    开机 / 覆盖安装后重新注册任务
 │   └── MainActivity.kt                    权限申请、手动刷新入口
 └── res/
-    ├── layout/widget_calendar.xml         卡片根布局（头部 + ListView + 权限引导）
+    ├── layout/widget_calendar.xml         卡片根布局（@android:id/background + 今日胶囊 + ListView + 权限引导）
     ├── layout/widget_calendar_preview.xml 小部件选择器与首页内嵌的静态预览布局
-    ├── layout/widget_event_row.xml        事件行（两行时间 + 圆角色条 + 标题）
-    ├── layout/widget_day_header.xml       天标题（分割线 + 紧凑日期）
+    ├── layout/widget_event_row.xml        事件行（两行时间 + 圆角色条 + 标题，统一卡片点击态）
+    ├── layout/widget_day_header.xml       天标题（独立分割线 + 紧凑日期胶囊）
     ├── layout/widget_empty_state.xml      `今天没有日程`
     ├── drawable/widget_background.xml     半透明圆角背景 + 1dp 高光边框
     ├── drawable/widget_header_bg.xml      头部微提亮顶部圆角背景
     ├── drawable/widget_scrollbar.xml      3dp 主题化滚动条
     ├── drawable/event_color_bar.xml       圆角胶囊事件色条模板
     ├── drawable/ic_widget_add.xml         右上角极简细线矢量加号图标
-    ├── drawable/widget_add_bg.xml         右上角透明按压态圆形背景
-    ├── drawable/widget_event_row_bg.xml   事件行圆角按压态背景
+    ├── drawable/widget_add_bg.xml         右上角圆形有界水波纹背景
+    ├── drawable/widget_chip_ripple.xml    日期胶囊 10dp 圆角有界水波纹
+    ├── drawable/widget_row_ripple.xml     事件行统一 10dp 圆角有界水波纹
     ├── drawable/widget_cta_pill_bg.xml    未授权态引导按钮底色
     ├── values/colors.xml                  浅色主题配色
     ├── values/strings.xml                 小部件描述文案
